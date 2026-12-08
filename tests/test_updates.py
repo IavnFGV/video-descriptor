@@ -39,6 +39,8 @@ def test_padded_release_requires_matching_asset():
     info = updates.release_info(release('v0.9.4-build.0012'))
     assert info['build'] == 12
     assert info['tag'] == 'v0.9.4-build.0012'
+    assert info['installer_url'] == (updates.DOWNLOADS + 'v0.9.4-build.0012/'
+                                     'VideoDescriptor-0.9.4-build.0012-windows-x64-setup.exe')
 
 
 @pytest.mark.parametrize('tag', ['v0.9.3', 'vbad', '', None, 'v0.9.3-build.0',
@@ -290,6 +292,10 @@ def test_local_api_guards_audit_and_external_navigation(tmp_path, monkeypatch):
                                      json={'page': 'update-release', 'url': 'https://evil.invalid'}, timeout=3)
             assert response.status_code == 200
             opened.assert_called_once_with(updates.RELEASES+'v0.9.3-build.8')
+            response = requests.post(base+'/api/setup/external', headers=headers,
+                                     json={'page': 'update-installer', 'url': 'https://evil.invalid'}, timeout=3)
+            assert response.status_code == 200
+            opened.assert_called_with(updates.DOWNLOADS+'v0.9.3-build.8/VideoDescriptor-0.9.3-build.8-windows-x64-setup.exe')
             assert requests.get(base+'/updates.js', timeout=3).status_code == 200
         finally:
             server.shutdown()

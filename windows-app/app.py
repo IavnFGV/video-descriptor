@@ -358,10 +358,54 @@ def make_handler(value, instance, updates=None):
                     return self.json_response(403, {'error': 'Откройте приложение заново'})
                 updates.request()
                 return self.json_response(202, updates.snapshot())
+            # A problem report must work while setup, storage transfer or a job is busy.
+            if urlsplit(self.path).path == '/api/support/report':
+                return self.support_report()
             if manager is not None:
                 with manager._lock:
                     return self.handle_post()
             return self.handle_post()
+
+        def support_report(self):
+            import support_report
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+            except ValueError:
+                length = -1
+            origin = self.headers.get('Origin')
+            if self.headers.get('X-App-Instance') != instance or (origin and urlsplit(origin).netloc != self.headers.get('Host')):
+                self.close_connection = True
+                return self.json_response(403, {'error': 'Откройте приложение заново'})
+            body = {}
+            try:
+                if not 0 < length <= 64 * 1024 or self.headers.get_content_type() != 'application/json':
+                    raise ValueError('Ожидается JSON с описанием проблемы')
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body, dict):
+                    raise TypeError('Ожидается объект с описанием проблемы')
+                sources = {'doctor': lambda: doctor(value), 'updates': updates.snapshot}
+                if setup is not None and manager is not None:
+                    sources['setup'] = setup.diagnostics
+                    sources['compute'] = manager.snapshot
+                if components is not None:
+                    sources['components'] = components.snapshot
+                if storage is not None:
+                    sources['storage'] = storage.snapshot
+                result = support_report.build(description=body.get('description'), value=value, here=HERE,
+                                              version=VERSION, build_number=BUILD, sources=sources)
+            except (ValueError, TypeError) as exc:
+                record('support_report', status='error', reason=type(exc).__name__)
+                return self.json_response(400, {'error': str(exc)})
+            except OSError as exc:
+                record('support_report', status='error', reason=type(exc).__name__)
+                return self.json_response(500, {'error': 'Не удалось сохранить отчёт: ' + str(exc)})
+            record('support_report', status='done')
+            if body.get('reveal', True) is True:
+                try:
+                    support_report.reveal(result['path'])
+                except OSError:
+                    pass  # The path is still shown in the dialog.
+            return self.json_response(200, result)
 
         def handle_post(self):
             path = urlsplit(self.path).path
@@ -435,6 +479,7 @@ def make_handler(value, instance, updates=None):
                         update = updates.snapshot()
                         if update['update_available']:
                             pages['update-release'] = update['latest']['url']
+                            pages['update-installer'] = update['latest']['installer_url']
                         if body.get('page') not in pages:
                             raise ValueError('Неизвестная страница')
                         webbrowser.open(pages[body['page']])

@@ -133,12 +133,47 @@
       const check=command(help.body,'Проверить обновления',()=>{});check.id='updates-check';check.disabled=true;help.body.prepend(check);
       const badge=command(header,'Обновление',()=>{});badge.id='updates-badge';badge.hidden=true;badge.setAttribute('aria-label','Доступно обновление');
       const dialog=document.createElement('dialog');dialog.id='updates-dialog';dialog.className='vd-dialog';dialog.setAttribute('aria-labelledby','updates-heading');
-      dialog.innerHTML='<h2 id="updates-heading">Обновления</h2><p id="updates-status" role="status" aria-live="polite"></p><p id="updates-installed"></p><p id="updates-available"></p><h3 id="updates-title"></h3><p id="updates-notes" class="vd-help"></p><div class="vd-actions"><button id="updates-open" type="button" class="vd-button vd-button--primary" hidden>Открыть релиз</button><button id="updates-later" type="button" class="vd-button">Позже</button></div>';
+      dialog.innerHTML='<h2 id="updates-heading">Обновления</h2><p id="updates-status" role="status" aria-live="polite"></p><p id="updates-installed"></p><p id="updates-available"></p><h3 id="updates-title"></h3><p id="updates-notes" class="vd-help"></p><div class="vd-actions"><button id="updates-download" type="button" class="vd-button vd-button--primary" hidden>Скачать установщик</button><button id="updates-open" type="button" class="vd-button" hidden>Открыть страницу релиза</button><button id="updates-later" type="button" class="vd-button">Позже</button></div>';
       document.body.append(dialog);
       let returnTo=help.details.querySelector('summary');
       check.addEventListener('click',()=>{returnTo=help.details.querySelector('summary');closeMenus();});
       badge.addEventListener('click',()=>{returnTo=badge;closeMenus();});
       dialog.addEventListener('close',()=>{(returnTo.checkVisibility()?returnTo:helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();});
+      // Problem report: one local zip with the description, logs and job states.
+      const report=command(help.body,'Сообщить о проблеме…',()=>{
+        closeMenus();reportStatus.textContent='';reportStatus.className='';
+        reportDialog.showModal();reportText.focus();
+      });report.id='support-report-open';check.after(report);
+      const reportDialog=document.createElement('dialog');reportDialog.id='support-dialog';reportDialog.className='vd-dialog';reportDialog.setAttribute('aria-labelledby','support-heading');
+      reportDialog.innerHTML='<h2 id="support-heading">Сообщить о проблеме</h2>'+
+        '<p id="support-help" class="vd-help">Опишите, что вы делали и что пошло не так, или что хотелось бы доработать. Приложение сохранит на рабочий стол архив с этим описанием, журналами и состоянием задач. Видео, расшифровки, конспекты, запросы к моделям и ключи в архив не попадают. Отправьте архив разработчикам.</p>'+
+        '<label class="vd-field" for="support-description">Что произошло<textarea id="support-description" class="vd-textarea" rows="6" maxlength="5000" required aria-describedby="support-help support-status"></textarea></label>'+
+        '<p id="support-status" role="status" aria-live="polite"></p>'+
+        '<div class="vd-actions"><button id="support-create" type="button" class="vd-button vd-button--primary">Собрать отчёт</button><button id="support-close" type="button" class="vd-button">Закрыть</button></div>';
+      document.body.append(reportDialog);
+      const reportText=$('support-description'),reportStatus=$('support-status'),reportCreate=$('support-create');
+      let reporting=false;
+      reportCreate.addEventListener('click',async()=>{
+        if(reporting)return;
+        if(!reportText.value.trim()){
+          reportText.setAttribute('aria-invalid','true');reportStatus.className='vd-error';
+          reportStatus.textContent='Опишите проблему или пожелание в нескольких словах.';reportText.focus();return;
+        }
+        if(environment.kind!=='windows'){reportStatus.className='vd-error';reportStatus.textContent='Приложение недоступно. Повторите после подключения.';return;}
+        reporting=true;reportText.removeAttribute('aria-invalid');
+        reportCreate.disabled=true;reportCreate.setAttribute('aria-busy','true');reportCreate.textContent='Собираем…';
+        reportStatus.className='';reportStatus.textContent='Собираем журналы и состояние задач…';
+        try{
+          const response=await fetch('/api/support/report',{method:'POST',headers:{'Content-Type':'application/json','X-App-Instance':environment.health.instance},body:JSON.stringify({description:reportText.value})});
+          const result=await response.json().catch(()=>({}));
+          if(!response.ok)throw Error(result.error||'Не удалось собрать отчёт.');
+          reportText.value='';
+          reportStatus.textContent='Готово. Архив сохранён: '+result.path+'. Папка открыта в Проводнике — отправьте этот файл разработчикам.';
+        }catch(error){reportStatus.className='vd-error';reportStatus.textContent=error.message;}
+        finally{reporting=false;reportCreate.disabled=false;reportCreate.setAttribute('aria-busy','false');reportCreate.textContent='Собрать отчёт';}
+      });
+      $('support-close').addEventListener('click',()=>reportDialog.close());
+      reportDialog.addEventListener('close',()=>{(help.details.hidden?helpAction:help.details.querySelector('summary')).focus();});
     }
     shellEnvironment.subscribe(value=>{
       if(value.kind!=='unavailable'&&connection.contains(document.activeElement))file.details.querySelector('summary').focus();
@@ -162,7 +197,7 @@
         window.updatesUI?.suspend();
         if(commandsMounted){$('stop').disabled=true;$('updates-check').disabled=true;}
       }
-      if(commandsMounted){$('stop').hidden=confirmedKind!=='windows';$('updates-check').hidden=confirmedKind!=='windows';}
+      if(commandsMounted){for(const id of ['stop','updates-check','support-report-open'])$(id).hidden=confirmedKind!=='windows';}
     });
     window.addEventListener('pageshow',event=>{if(event.persisted)readEnvironment(true);});
     // One View controller and one persisted preference structure, not a second menu.

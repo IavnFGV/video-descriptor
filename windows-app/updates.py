@@ -1,4 +1,5 @@
-"""Notification-only official Windows release checks. No asset downloads."""
+"""Official Windows release checks. The app never downloads assets itself; the
+external browser downloads the installer from a URL built from the verified tag."""
 from __future__ import annotations
 
 import json
@@ -16,6 +17,7 @@ from video_descriptor.action_history import record
 
 API = 'https://api.github.com/repos/IavnFGV/video-descriptor/releases'
 RELEASES = 'https://github.com/IavnFGV/video-descriptor/releases/tag/'
+DOWNLOADS = 'https://github.com/IavnFGV/video-descriptor/releases/download/'
 INTERVAL = 24 * 3600
 MAX_BYTES = 2 * 1024 * 1024
 MAX_PAGES = 100
@@ -51,7 +53,8 @@ def release_info(release):
     return {'version': product, 'build': version[3], 'tag': tag,
             'title': str(release.get('name') or tag)[:200],
             'notes': str(release.get('body') or '')[:4000],
-            'published_at': published[:64], 'url': RELEASES + tag}
+            'published_at': published[:64], 'url': RELEASES + tag,
+            'installer_url': DOWNLOADS + tag + '/' + installer}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

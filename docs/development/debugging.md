@@ -35,6 +35,20 @@ Native workspace selection is `records_directory`, otherwise `runtime/workspace`
 Its `output` contains jobs/results and `data` contains inputs. Use UI Diagnostics/
 history first rather than hardcoding a developer's absolute paths.
 
+For a problem on a user's machine ask for a problem report: «Справка → Сообщить
+о проблеме…» writes `VideoDescriptor-report-<UTC>.zip` to the Desktop
+([support_report.py](../../windows-app/support_report.py)). It contains
+`report.json` (description, version/BUILD, system, job status counts and failed job
+errors), redacted `config.json`, `diagnostics/*.json` (setup, compute, components,
+storage, doctor, updates), tails of `runtime/logs/*.log|*.jsonl` (events 8 MiB,
+other logs 2 MiB), `jobs/worker.log`, each job's redacted `job.json` and `run.log`
+tail (1 MiB, latest 300 jobs), AI-component `state.json`/`preparation.json`/logs and
+`manifest.json` with included and skipped files. Media, transcripts, model
+requests/answers, `construction.json`, prompts and credentials are excluded by an
+allow-list; values of secret-looking keys become `[скрыто]`. Logs and jobs survive
+upgrades, so a report from a newer build covers failures of older ones. Report
+creation is audited as `support_report`. Nothing is uploaded automatically.
+
 - `speech.json`, `transcript.json`, `transcript-edits.json`, `translations.json`:
   retain original speech and user overlays; inspect status/identity/revision.
 - Chunk request/response files and checkpoints: retain exact evidence locally.

@@ -182,7 +182,20 @@ unless a comparable newer build exists; manual outcomes stay inside a user-opene
 native dialog. Notes/title use textContent. External action is the fixed command
 `update-release` through `/api/setup/external`, never an API-provided URL.
 Only scoped release-text wrapping in native layout; no new tokens, dependencies,
-download/install/restart controls or settings system.
+install/restart controls or settings system.
+
+08.12.2026: the update dialog adds primary `updates-download` («Скачать установщик»,
+fixed command `update-installer`); `updates-open` becomes secondary «Открыть страницу
+релиза». The browser downloads the installer; the app does not. A successful
+download start keeps its status text across the 15-second refresh.
+
+08.12.2026: «Справка» adds `support-report-open` («Сообщить о проблеме…», Windows host
+only) and native `support-dialog` with `support-description` (`vd-textarea`,
+maxlength 5000), `support-status` (aria-live; `vd-error` on failure) and actions
+primary `support-create` / `support-close`. An empty description sets
+`aria-invalid` and focuses the field; the busy button shows «Собираем…» with
+`aria-busy`. Instance-protected `POST /api/support/report` {description} writes the
+zip to the Desktop and selects it in Explorer. Closing returns focus to «Справка».
 
 12.11.2026: счётчик нераспознанных интервалов в панели расшифровки стал навигацией. Рядом с прежним числом участков без таймкодов показывается по одной кнопке на каждый интервал с его началом; нажатие прокручивает список расшифровки к этому участку, отмечает его и переводит воспроизведение на его время. Кнопка несёт `aria-label` с точным диапазоном интервала, отмеченный участок получает отдельный общий стиль. Счётчик перерисовывается только при изменении снимка, поэтому опрос не забирает фокус. Прежние тексты счётчиков, DOM id, API, payload, revision/dirty guards и хронологический порядок интервалов сохранены.
 
