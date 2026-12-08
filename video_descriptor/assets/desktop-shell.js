@@ -139,38 +139,72 @@
       check.addEventListener('click',()=>{returnTo=help.details.querySelector('summary');closeMenus();});
       badge.addEventListener('click',()=>{returnTo=badge;closeMenus();});
       dialog.addEventListener('close',()=>{(returnTo.checkVisibility()?returnTo:helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();});
-      // Problem report: one local zip with the description, logs and job states.
+      // Problem report: one local zip; a release build can also send it to the developer on request.
       const report=command(help.body,'Сообщить о проблеме…',()=>{
-        closeMenus();reportStatus.textContent='';reportStatus.className='';
+        closeMenus();reportStatus.textContent='';reportStatus.className='';reportReveal.hidden=true;reportPath=reportArchive='';
+        const sendable=environment.health?.report_send===true;
+        reportSend.hidden=!sendable;$('support-send-help').hidden=!sendable;$('support-save-help').hidden=sendable;
+        reportSend.textContent='Отправить разработчику';
+        reportCreate.className=sendable?'vd-button':'vd-button vd-button--primary';
         reportDialog.showModal();reportText.focus();
       });report.id='support-report-open';check.after(report);
       const reportDialog=document.createElement('dialog');reportDialog.id='support-dialog';reportDialog.className='vd-dialog';reportDialog.setAttribute('aria-labelledby','support-heading');
       reportDialog.innerHTML='<h2 id="support-heading">Сообщить о проблеме</h2>'+
-        '<p id="support-help" class="vd-help">Опишите, что вы делали и что пошло не так, или что хотелось бы доработать. Приложение сохранит на рабочий стол архив с этим описанием, журналами и состоянием задач. Видео, расшифровки, конспекты, запросы к моделям и ключи в архив не попадают. Отправьте архив разработчикам.</p>'+
+        '<p id="support-help" class="vd-help">Опишите, что вы делали и что пошло не так, или что хотелось бы доработать. В отчёт войдут это описание, журналы заданий и приложения, версия приложения и сведения о системе. Имена видеофайлов и пути к папкам могут встречаться в журналах. Видео, расшифровки, конспекты, запросы к моделям и ключи в отчёт не попадают.</p>'+
+        '<p id="support-send-help" class="vd-help" hidden>«Отправить разработчику» передаст этот архив на сервер отчётов автора приложения. Отправка происходит только по этой кнопке; копия архива остаётся на рабочем столе.</p>'+
+        '<p id="support-save-help" class="vd-help">Приложение сохранит архив на рабочий стол. Отправьте его разработчикам.</p>'+
         '<label class="vd-field" for="support-description">Что произошло<textarea id="support-description" class="vd-textarea" rows="6" maxlength="5000" required aria-describedby="support-help support-status"></textarea></label>'+
         '<p id="support-status" role="status" aria-live="polite"></p>'+
-        '<div class="vd-actions"><button id="support-create" type="button" class="vd-button vd-button--primary">Собрать отчёт</button><button id="support-close" type="button" class="vd-button">Закрыть</button></div>';
+        '<div class="vd-actions"><button id="support-send" type="button" class="vd-button vd-button--primary" hidden>Отправить разработчику</button><button id="support-create" type="button" class="vd-button vd-button--primary">Сохранить на диск</button><button id="support-reveal" type="button" class="vd-button" hidden>Показать файл</button><button id="support-close" type="button" class="vd-button">Закрыть</button></div>';
       document.body.append(reportDialog);
-      const reportText=$('support-description'),reportStatus=$('support-status'),reportCreate=$('support-create');
-      let reporting=false;
-      reportCreate.addEventListener('click',async()=>{
+      const reportText=$('support-description'),reportStatus=$('support-status'),reportCreate=$('support-create'),reportSend=$('support-send'),reportReveal=$('support-reveal');
+      let reporting=false,reportPath='',reportArchive='';
+      reportText.addEventListener('input',()=>{if(reportPath&&!reportSend.hidden){reportPath='';reportSend.textContent='Отправить разработчику';}});
+      async function postReport(url,payload){
+        const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Instance':environment.health.instance},body:JSON.stringify(payload)});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw Error(result.error||'Не удалось собрать отчёт.');
+        return result;
+      }
+      async function runReport(button,busyText,statusText,work){
         if(reporting)return;
-        if(!reportText.value.trim()){
+        if(!reportPath&&!reportText.value.trim()){
           reportText.setAttribute('aria-invalid','true');reportStatus.className='vd-error';
           reportStatus.textContent='Опишите проблему или пожелание в нескольких словах.';reportText.focus();return;
         }
         if(environment.kind!=='windows'){reportStatus.className='vd-error';reportStatus.textContent='Приложение недоступно. Повторите после подключения.';return;}
+        const label=button.textContent;
         reporting=true;reportText.removeAttribute('aria-invalid');
-        reportCreate.disabled=true;reportCreate.setAttribute('aria-busy','true');reportCreate.textContent='Собираем…';
-        reportStatus.className='';reportStatus.textContent='Собираем журналы и состояние задач…';
-        try{
-          const response=await fetch('/api/support/report',{method:'POST',headers:{'Content-Type':'application/json','X-App-Instance':environment.health.instance},body:JSON.stringify({description:reportText.value})});
-          const result=await response.json().catch(()=>({}));
-          if(!response.ok)throw Error(result.error||'Не удалось собрать отчёт.');
-          reportText.value='';
-          reportStatus.textContent='Готово. Архив сохранён: '+result.path+'. Папка открыта в Проводнике — отправьте этот файл разработчикам.';
-        }catch(error){reportStatus.className='vd-error';reportStatus.textContent=error.message;}
-        finally{reporting=false;reportCreate.disabled=false;reportCreate.setAttribute('aria-busy','false');reportCreate.textContent='Собрать отчёт';}
+        for(const control of [reportSend,reportCreate,reportReveal])control.disabled=true;
+        button.setAttribute('aria-busy','true');button.textContent=busyText;
+        reportStatus.className='';reportStatus.textContent=statusText;
+        try{await work();}
+        catch(error){reportStatus.className='vd-error';reportStatus.textContent=error.message;}
+        finally{
+          reporting=false;for(const control of [reportSend,reportCreate,reportReveal])control.disabled=false;
+          button.setAttribute('aria-busy','false');if(button.textContent===busyText)button.textContent=label;
+        }
+      }
+      reportCreate.addEventListener('click',()=>runReport(reportCreate,'Собираем…','Собираем журналы и состояние задач…',async()=>{
+        const result=await postReport('/api/support/report',{description:reportText.value});
+        reportText.value='';reportPath='';reportSend.textContent='Отправить разработчику';reportReveal.hidden=true;
+        reportStatus.textContent='Готово. Архив сохранён: '+result.path+'. Папка открыта в Проводнике — отправьте этот файл разработчикам.';
+      }));
+      reportSend.addEventListener('click',()=>runReport(reportSend,'Отправляем…','Собираем отчёт и отправляем разработчику. Это может занять до двух минут…',async()=>{
+        const result=reportPath?await postReport('/api/support/send',{path:reportPath}):await postReport('/api/support/report',{description:reportText.value,send:true});
+        reportPath=reportArchive=result.path;reportReveal.hidden=false;
+        if(result.sent){
+          reportText.value='';reportPath='';reportSend.textContent='Отправить разработчику';
+          reportStatus.textContent='Отправлено, спасибо. Копия архива: '+result.path+'.';
+        }else{
+          reportSend.textContent='Повторить отправку';reportStatus.className='vd-error';
+          reportStatus.textContent='Не отправлено: '+(result.send_error?.message||'ошибка отправки.')+' Архив сохранён: '+result.path+' — его можно прислать вручную.';
+        }
+      }));
+      reportReveal.addEventListener('click',async()=>{
+        if(!reportArchive||reporting)return;
+        try{await postReport('/api/support/reveal',{path:reportArchive});}
+        catch(error){reportStatus.className='vd-error';reportStatus.textContent=error.message;}
       });
       $('support-close').addEventListener('click',()=>reportDialog.close());
       reportDialog.addEventListener('close',()=>{(help.details.hidden?helpAction:help.details.querySelector('summary')).focus();});

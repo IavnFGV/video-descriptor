@@ -52,4 +52,5 @@ dist-clean/
 /.venv-windows/
 /windows-app/runtime/
 /windows-app/config.local.json
+/windows-app/report-hub.json
 /docs/research/raw/

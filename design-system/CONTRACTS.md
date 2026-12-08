@@ -197,6 +197,17 @@ primary `support-create` / `support-close`. An empty description sets
 `aria-busy`. Instance-protected `POST /api/support/report` {description} writes the
 zip to the Desktop and selects it in Explorer. Closing returns focus to «Справка».
 
+08.12.2026: `support-dialog` describes the report contents in `support-help`. When
+`/health` returns `report_send: true`, primary `support-send` «Отправить разработчику»
+and `support-send-help` are shown and `support-create` becomes secondary «Сохранить
+на диск»; otherwise `support-save-help` and primary `support-create` remain. Sending
+posts {description, send: true}; busy text «Отправляем…» with `aria-busy`, all
+actions disabled. A `send_error` keeps the description, shows `vd-error` status with
+the archive path, reveals `support-reveal` «Показать файл» (`/api/support/reveal`) and
+renames `support-send` to «Повторить отправку» (`/api/support/send` {path}); editing
+the description makes the next send build a new archive. Success shows «Отправлено,
+спасибо» with the archive path. Checked by `scripts/verify-support-ui.py`.
+
 12.11.2026: счётчик нераспознанных интервалов в панели расшифровки стал навигацией. Рядом с прежним числом участков без таймкодов показывается по одной кнопке на каждый интервал с его началом; нажатие прокручивает список расшифровки к этому участку, отмечает его и переводит воспроизведение на его время. Кнопка несёт `aria-label` с точным диапазоном интервала, отмеченный участок получает отдельный общий стиль. Счётчик перерисовывается только при изменении снимка, поэтому опрос не забирает фокус. Прежние тексты счётчиков, DOM id, API, payload, revision/dirty guards и хронологический порядок интервалов сохранены.
 
 11.11.2026: участки записи без пригодных таймкодов показываются между распознанными репликами в рабочей папке и в отчёте, помечены отдельным стилем и получают точное время и объяснение на русском. Ручной текст вводится тем же редактором реплик: POST /api/speech-edit action=resolve принимает {folder,revision,action,unresolved_id,text,speaker,translation,start,end} под прежним EDIT_LOCK, revision guard и лимитом тела; заполненный участок становится обычной репликой с прежним id участка, поэтому перевод, конспект и субтитры видят его как распознанный текст. До заполнения участок не входит в расшифровку, перевод, конспект и VTT/SRT; отмена правки возвращает его в нераспознанные. Отметка времени — абсолютное время записи. Новый endpoint не добавлен; прежние edit/split/restore, ids, обработчики и журнал сохранены.

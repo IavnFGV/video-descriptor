@@ -83,6 +83,14 @@ assets. See [public policy tests](../../tests/test_public_release_policy.py),
 [third-party notices](../../windows-app/THIRD-PARTY.md) and [safety constraints](safety.md).
 The public gate is required, but is not a complete transitive licensing audit.
 
+Report sending: Full Acceptance receives the optional `REPORT_HUB_UPLOAD_TOKEN`
+repository secret from the tagged workflow and exposes it only to the build and
+deterministic rebuild steps. `build_release.py` writes it with the hub URL to
+`windows-app/report-hub.json` in the payload, so released ZIP and installer contain
+this upload-only token. Without the secret (manual Full Acceptance, forks, local
+builds) the file is absent, the build succeeds and the app offers only saving the
+report. `REPORT_HUB_URL` overrides the default hub URL at build time.
+
 ## Local builds
 
 [Build-Local.ps1](../../scripts/Build-Local.ps1) builds committed source in an isolated

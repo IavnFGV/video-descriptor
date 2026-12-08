@@ -1,5 +1,23 @@
 # История изменений
 
+08.12.2026: окно «Сообщить о проблеме» получило кнопку «Отправить разработчику».
+Она сохраняет тот же zip на рабочий стол и передаёт его в Report Hub
+(`windows-app/report_hub.py`: stdlib `urllib.request`, multipart с `Content-Length`,
+поле `attachment`, Bearer-токен, TLS по умолчанию, без redirect, 20 МБ, таймауты
+15 с / 120 с). Ответы 201 и 200-дубликат считаются успехом; 401/403, 413, 422,
+429 с `Retry-After`, 5xx, 407, отказ, DNS, TLS, таймаут и обрыв дают короткое
+сообщение, архив остаётся на диске с кнопками «Показать файл» и «Повторить
+отправку» (`/api/support/send`, `/api/support/reveal` только для архивов этого
+экземпляра). Токен и URL приходят из `windows-app/report-hub.json`, который
+`build_release.py` пишет из секрета `REPORT_HUB_UPLOAD_TOKEN`; Full Acceptance
+получает секрет как необязательный и только в шагах сборки. Без него кнопки нет,
+сборка проходит. Установщик удаляет прежний `report-hub.json` перед копированием.
+`/health` сообщает `report_send`; событие `support_report_send` пишет статус и вид
+ошибки без токена. Формат архива не изменился. Проверено: `tests/test_report_hub.py`
+(локальный подставной Report Hub, отсутствие токена в журналах и архиве),
+`tests/test_support_report.py`, `scripts/verify-support-ui.py` в headless Edge.
+Реальная отправка на сервер Report Hub и сборка с секретом в Actions не выполнялись.
+
 08.12.2026: архив «Сообщить о проблеме» содержит папку `report-hub/` в формате
 Report Hub v1: `envelope.json` (версия, сборка, описание, случайный
 `installation_id`, `source` с тегом сборки и коммитом, платформа) и `events.jsonl`

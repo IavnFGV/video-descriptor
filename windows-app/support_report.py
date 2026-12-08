@@ -2,7 +2,8 @@
 
 The bundle uses an allow-list of diagnostic files. Media, transcripts, model
 answers, prompts, credentials and config.local.json values with secret-looking
-names never enter it. Nothing is uploaded: the user forwards the file.
+names never enter it. This module only writes the file; report_hub.py sends it
+when the user presses «Отправить разработчику».
 """
 from __future__ import annotations
 

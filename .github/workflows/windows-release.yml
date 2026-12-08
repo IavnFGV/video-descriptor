@@ -50,6 +50,8 @@ jobs:
     uses: ./.github/workflows/full-acceptance.yml
     with:
       windows_only: true
+    secrets:
+      REPORT_HUB_UPLOAD_TOKEN: ${{ secrets.REPORT_HUB_UPLOAD_TOKEN }}
   publish:
     needs: verify
     if: ${{ !cancelled() && needs.verify.result == 'success' }}

@@ -7,6 +7,10 @@ name: Full Acceptance
         type: boolean
         default: false
         description: Skip container acceptance for native Windows releases
+    secrets:
+      REPORT_HUB_UPLOAD_TOKEN:
+        required: false
+        description: Upload-only Report Hub token; absent builds hide the send button
   release:
     types:
     - prereleased
@@ -63,6 +67,8 @@ jobs:
         key: windows-build-v1-${{ hashFiles('windows-app/release-inputs.json', 'windows-app/requirements-release.txt',
           'windows-app/release-wheels.json') }}
     - name: Build verified runtime, ZIP and installer
+      env:
+        REPORT_HUB_UPLOAD_TOKEN: ${{ secrets.REPORT_HUB_UPLOAD_TOKEN }}
       run: |
         powershell -NoProfile -File windows-app/Prepare-Desktop.ps1
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -73,6 +79,8 @@ jobs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       if: github.event_name != 'release'
     - name: Verify deterministic ZIP rebuild
+      env:
+        REPORT_HUB_UPLOAD_TOKEN: ${{ secrets.REPORT_HUB_UPLOAD_TOKEN }}
       run: |
         python -X utf8 windows-app/build_release.py --build-qualified --output dist/rebuild
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -120,7 +120,7 @@ def source_paths():
     paths = list((ROOT / 'video_descriptor').rglob('*.py'))
     paths += [p for name in ('assets', 'prompts') for p in (ROOT / 'video_descriptor' / name).rglob('*') if p.is_file()]
     paths += [HERE / name for name in (
-        'app.py', 'updates.py', 'compute.py', 'component_manager.py', 'storage_service.py', 'support_report.py', 'install_packages.py', 'setup_service.py', 'model_download.py', 'whisper_worker.py', 'release_lifecycle.py',
+        'app.py', 'updates.py', 'compute.py', 'component_manager.py', 'storage_service.py', 'support_report.py', 'report_hub.py', 'install_packages.py', 'setup_service.py', 'model_download.py', 'whisper_worker.py', 'release_lifecycle.py',
         'requirements-pyannote-cpu.lock', 'requirements-pyannote-xpu.lock',
         'diarization_worker.py', 'diarization_setup.py', 'Prepare-Diarization.ps1',
         'desktop.py', 'Desktop.ps1', 'DesktopHost.cs', 'app.ico',
@@ -152,6 +152,17 @@ def source_commit(root=ROOT):
     if dirty is None or dirty or not commit or len(commit) != 40:
         return None
     return commit
+
+
+REPORT_HUB_URL = 'https://report-hub-178-104-84-123.nip.io/v1/reports'
+
+
+def report_hub_settings(environ=os.environ):
+    """Upload settings from the REPORT_HUB_UPLOAD_TOKEN secret, or None (no send button)."""
+    token = (environ.get('REPORT_HUB_UPLOAD_TOKEN') or '').strip()
+    if not token:
+        return None
+    return {'url': (environ.get('REPORT_HUB_URL') or '').strip() or REPORT_HUB_URL, 'token': token}
 
 
 def build_info(version, build, commit):
@@ -275,6 +286,10 @@ def main():
         shutil.copyfile(lock_file, folder / 'windows-app/release-wheels.json')
         (folder / 'build-info.json').write_text(json.dumps(build_info(inputs['version'], read_build(), source_commit()), indent=2) + '\n',
                                                 encoding='utf-8')
+        hub = report_hub_settings()
+        if hub:
+            (folder / 'windows-app/report-hub.json').write_text(json.dumps(hub) + '\n', encoding='utf-8')
+        print('Report Hub sending: ' + ('enabled' if hub else 'disabled (no REPORT_HUB_UPLOAD_TOKEN)'), flush=True)
         python_dir = folder / 'python'
         python_dir.mkdir()
         with zipfile.ZipFile(python_zip) as archive:

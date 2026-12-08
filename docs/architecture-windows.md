@@ -147,8 +147,23 @@ Known Folder Desktop (fallback — `~/Desktop`, затем home) и выделя
 результаты, промпты, ответы моделей и credentials не включаются, значения ключей с
 секретными именами заменяются. Сбой одного источника диагностики фиксируется в
 `manifest.json` и не прерывает отчёт. HTTP audit и `support_report` в action history
-фиксируют результат без текста описания. Сетевой отправки нет. Состав пакета — в
+фиксируют результат без текста описания. Состав пакета — в
 [руководстве по отладке](development/debugging.md#artifacts-and-logs).
+Отправка: `POST /api/support/report` с `send: true` собирает тот же архив и
+передаёт его `windows-app/report_hub.py` (stdlib `urllib.request`, multipart с
+`Content-Length`, поле `attachment`, `Authorization: Bearer`, проверка TLS по
+умолчанию, без перехода по redirect, лимит 20 МБ, таймаут соединения 15 с, всей
+отправки 120 с). `POST /api/support/send {path}` повторяет отправку и
+`POST /api/support/reveal {path}` выделяет файл; оба принимают только архивы,
+созданные этим экземпляром. Ответ всегда содержит `path`, а также `sent`
+`{id, duplicate}` (201 и 200-дубликат) или `send_error` `{kind, message, retry_after}`:
+`unauthorized` (401/403), `too_large` (413 или больше 20 МБ), `rejected` (422 и
+прочие 4xx), `rate_limited` (429, `Retry-After`), `unavailable` (5xx, отказ в
+соединении), `timeout`, `offline` (DNS, сеть недоступна), `tls`, `proxy` (407),
+`network` (обрыв), `bad_response`. Событие `support_report_send` пишет статус,
+`kind` и HTTP-код без токена и URL. `/health` сообщает `report_send`, если
+`windows-app/report-hub.json` (из секрета `REPORT_HUB_UPLOAD_TOKEN` при сборке)
+содержит токен и HTTPS-адрес.
 Архив дополнительно содержит `report-hub/envelope.json` и `report-hub/events.jsonl`
 в формате Report Hub v1. Идентичность сборки даёт `video_descriptor/build_info.py`:
 в пакете — `build-info.json` (version, BUILD, commit чистого checkout), в исходниках —

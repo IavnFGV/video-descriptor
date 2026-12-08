@@ -38,6 +38,9 @@ UninstallDisplayName=Video Descriptor
 UninstallDisplayIcon={app}\windows-app\app.ico
 Uninstallable=yes
 SetupLogging=yes
+[InstallDelete]
+; A build without the Report Hub secret must not keep an older build's upload settings.
+Type: files; Name: "{app}\windows-app\report-hub.json"
 [Files]
 Source: "release_lifecycle.py"; DestName: "VD-release-lifecycle.py"; Flags: dontcopy
 Source: "Ensure-WebView2.ps1"; Flags: dontcopy

@@ -173,6 +173,14 @@ It covers update text safety and focus, canonical Windows/web links, one health 
 repeated initialization/retry, dirty-guard focus and a mocked stop refusal. It never
 stops the running application. Legacy embedded HTML preservation and relocation-evidence
 negative cases are in `test_report_presentation.py` and `test_ui_audit_relocations.py`.
+`scripts/verify-support-ui.py` checks the problem-report dialog the same way: no send
+button without upload settings, the stated report contents before sending, the
+empty-description guard, a failed send with «Показать файл» and retry of the same
+archive, success, 375–1440 px and Escape (`--screenshots DIR` saves two states).
+`tests/test_report_hub.py` runs the upload client and endpoint against a local
+fake Report Hub (201, 200 duplicate, 401/403, 413, 422, 429, 5xx, redirect, invalid
+JSON, dropped connection, timeouts) and checks that the token stays out of logs,
+events and the archive.
 
 `--translation-retired` checks hidden translation controls with the persisted v1
 flag enabled, unavailable prompt selection, `translate_after:false` despite an old

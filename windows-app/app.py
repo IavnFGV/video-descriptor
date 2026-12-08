@@ -41,6 +41,15 @@ def installation_id():
     return hashlib.sha256(str(HERE.resolve()).encode()).hexdigest()
 
 
+def report_hub_settings():
+    """Report Hub upload settings of a release build; None hides «Отправить разработчику»."""
+    try:
+        import report_hub
+    except ImportError:  # /health must not depend on an optional feature
+        return None
+    return report_hub.settings(HERE)
+
+
 BACKEND_ERRORS = HERE / 'runtime' / 'logs' / 'backend-errors.jsonl'
 BACKEND_ERRORS_LIMIT = 2 * 1024 * 1024
 BACKEND_ERRORS_LOCK = threading.Lock()
@@ -291,6 +300,7 @@ def make_handler(value, instance, updates=None):
     if setup:
         setup.bootstrap()
     from video_descriptor.serve import RangeRequestHandler
+    created_reports = set()  # Report archives this instance may resend or reveal.
 
     class Handler(RangeRequestHandler):
         def parse_request(self):
@@ -327,7 +337,8 @@ def make_handler(value, instance, updates=None):
                     development = {'development': True, 'source_commit': os.getenv('VIDEO_DESCRIPTOR_DEV_COMMIT', '')}
                 return self.json_response(200, {'app': APP, 'version': version, 'build': BUILD,
                                                'instance': instance, 'workspace': value['workspace'],
-                                               'installation': installation_id(), 'desktop_protocol': 1, **development})
+                                               'installation': installation_id(), 'desktop_protocol': 1,
+                                               'report_send': report_hub_settings() is not None, **development})
             if path == '/api/doctor':
                 result = doctor(value)
                 if manager is not None:
@@ -400,7 +411,7 @@ def make_handler(value, instance, updates=None):
                 updates.request()
                 return self.json_response(202, updates.snapshot())
             # A problem report must work while setup, storage transfer or a job is busy.
-            if urlsplit(self.path).path == '/api/support/report':
+            if urlsplit(self.path).path in {'/api/support/report', '/api/support/send', '/api/support/reveal'}:
                 return self.support_report()
             if manager is not None:
                 with manager._lock:
@@ -408,7 +419,10 @@ def make_handler(value, instance, updates=None):
             return self.handle_post()
 
         def support_report(self):
+            """Build the report zip and, only on the user's request, send it to Report Hub."""
+            import report_hub
             import support_report
+            path = urlsplit(self.path).path
             try:
                 length = int(self.headers.get('Content-Length', '0'))
             except ValueError:
@@ -424,30 +438,62 @@ def make_handler(value, instance, updates=None):
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body, dict):
                     raise TypeError('Ожидается объект с описанием проблемы')
-                sources = {'doctor': lambda: doctor(value), 'updates': updates.snapshot}
-                if setup is not None and manager is not None:
-                    sources['setup'] = setup.diagnostics
-                    sources['compute'] = manager.snapshot
-                if components is not None:
-                    sources['components'] = components.snapshot
-                if storage is not None:
-                    sources['storage'] = storage.snapshot
-                from video_descriptor.build_info import source
-                result = support_report.build(description=body.get('description'), value=value, here=HERE,
-                                              version=VERSION, build_number=BUILD, sources=sources,
-                                              source=source())
+                send = path == '/api/support/send' or (path == '/api/support/report' and body.get('send') is True)
+                hub = report_hub_settings() if send else None
+                if send and hub is None:
+                    raise ValueError('В этой сборке отправка недоступна. Сохраните отчёт на диск.')
+                if path != '/api/support/report':
+                    # Retry or reveal only archives this instance created.
+                    target = body.get('path')
+                    if not isinstance(target, str) or target not in created_reports or not Path(target).is_file():
+                        raise ValueError('Архив не найден. Соберите отчёт заново.')
+                    result = {'path': target, 'folder': str(Path(target).parent)}
+                    if path == '/api/support/reveal':
+                        try:
+                            support_report.reveal(target)
+                        except OSError:
+                            return self.json_response(500, {'error': 'Не удалось открыть Проводник. Архив: ' + target})
+                        return self.json_response(200, result)
+                else:
+                    sources = {'doctor': lambda: doctor(value), 'updates': updates.snapshot}
+                    if setup is not None and manager is not None:
+                        sources['setup'] = setup.diagnostics
+                        sources['compute'] = manager.snapshot
+                    if components is not None:
+                        sources['components'] = components.snapshot
+                    if storage is not None:
+                        sources['storage'] = storage.snapshot
+                    from video_descriptor.build_info import source
+                    result = support_report.build(description=body.get('description'), value=value, here=HERE,
+                                                  version=VERSION, build_number=BUILD, sources=sources,
+                                                  source=source())
+                    created_reports.add(result['path'])
+                    record('support_report', status='done')
             except (ValueError, TypeError) as exc:
                 record('support_report', status='error', reason=type(exc).__name__)
                 return self.json_response(400, {'error': str(exc)})
             except OSError as exc:
                 record('support_report', status='error', reason=type(exc).__name__)
                 return self.json_response(500, {'error': 'Не удалось сохранить отчёт: ' + str(exc)})
-            record('support_report', status='done')
-            if body.get('reveal', True) is True:
-                try:
-                    support_report.reveal(result['path'])
-                except OSError:
-                    pass  # The path is still shown in the dialog.
+            if not send:
+                if body.get('reveal', True) is True:
+                    try:
+                        support_report.reveal(result['path'])
+                    except OSError:
+                        pass  # The path is still shown in the dialog.
+                return self.json_response(200, result)
+            # The archive stays on disk whatever happens; the token never leaves report_hub.
+            record('support_report_send', status='started')
+            try:
+                result['sent'] = report_hub.upload(result['path'], hub)
+            except report_hub.UploadError as exc:
+                record('support_report_send', status='error', reason=exc.kind, http_status=exc.status)
+                result['send_error'] = {'kind': exc.kind, 'message': str(exc), 'retry_after': exc.retry_after}
+            except OSError as exc:
+                record('support_report_send', status='error', reason=type(exc).__name__)
+                result['send_error'] = {'kind': 'file', 'message': 'Не удалось прочитать архив.', 'retry_after': None}
+            else:
+                record('support_report_send', status='done', duplicate=result['sent']['duplicate'])
             return self.json_response(200, result)
 
         def handle_post(self):

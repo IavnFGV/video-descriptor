@@ -47,7 +47,12 @@ tail (1 MiB, latest 300 jobs), AI-component `state.json`/`preparation.json`/logs
 requests/answers, `construction.json`, prompts and credentials are excluded by an
 allow-list; values of secret-looking keys become `[скрыто]`. Logs and jobs survive
 upgrades, so a report from a newer build covers failures of older ones. Report
-creation is audited as `support_report`. Nothing is uploaded automatically.
+creation is audited as `support_report`. Nothing is uploaded automatically: a
+release build with `windows-app/report-hub.json` also offers «Отправить
+разработчику», which saves the same zip and uploads it to Report Hub on that click
+(event `support_report_send` with the error kind; see the
+[Windows README](../../windows-app/README.md#отчёт-о-проблеме)). A failed upload
+leaves the archive on the Desktop for manual sending.
 
 The archive also contains `report-hub/` in
 [Report Hub bundle format v1](https://github.com/IavnFGV/report-hub/blob/report-format-v1/docs/report-format.md);
