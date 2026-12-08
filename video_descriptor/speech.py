@@ -239,6 +239,8 @@ def enqueue_existing(root, value, engine, title='', mode='audio', thinking=False
     folder.mkdir()
     job = {'id': id, 'video': str(video), 'filename': video.name, 'title': title, 'thinking': bool(thinking),
                'mode': mode, 'engine': engine, 'status': 'queued', 'created': time.time(), 'folder': None}
+    from .build_info import job_fields
+    job.update(job_fields())
     if construction is not None:
         job['construction'] = construction
     write_json(folder / 'job.json', job)

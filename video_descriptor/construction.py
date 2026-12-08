@@ -338,6 +338,8 @@ def enqueue_notes(root, name, value):
                'folder': version.name, 'source_folder': folder.name, 'title': '',
                'thinking': False, 'mode': 'notes', 'construction': config,
                'created': time.time(), 'status': 'queued', 'ollama_url': ollama_base_url(root)}
+        from .build_info import job_fields
+        job.update(job_fields())
         if config['provider'] == 'lmstudio':
             job['lmstudio_url'] = credentials(root)['lmstudio_url']
         from .jobs import capture_llm

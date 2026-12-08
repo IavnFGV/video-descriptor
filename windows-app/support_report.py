@@ -6,12 +6,14 @@ names never enter it. Nothing is uploaded: the user forwards the file.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import platform
 import re
 import sys
 import time
+import uuid
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -22,6 +24,15 @@ LOG_TAIL = 2 * 1024 * 1024
 JOB_LOG_TAIL = 1024 * 1024
 MAX_JOBS = 300
 MAX_COMPONENT_LOGS = 40
+HUB_FORMAT = 1
+HUB_APP = 'video-descriptor'
+HUB_TRACEBACK = 64 * 1024
+HUB_MESSAGE = 4000
+BACKEND_ERRORS = 'backend-errors.jsonl'
+TRACEBACK_HEADER = 'Traceback (most recent call last):'
+CHAINED = ('During handling of the above exception, another exception occurred:',
+           'The above exception was the direct cause of the following exception:')
+EXCEPTION_LINE = re.compile(r'^([A-Za-z_][\w.]*)(?::\s?(.*))?$')
 SECRET = re.compile(r'prompt|token|secret|password|passwd|api[_-]?key|authorization|cookie|instruction|^key$', re.IGNORECASE)
 
 
@@ -69,6 +80,164 @@ def desktop_folder():
     return folder if folder.is_dir() else Path.home()
 
 
+def installation_id(here):
+    """Random UUID4 created once per installation; stored beside runtime logs, not in records."""
+    path = Path(here) / 'runtime' / 'installation.json'
+    try:
+        stored = uuid.UUID(json.loads(path.read_text(encoding='utf-8')).get('installation_id'))
+        if stored.version == 4:
+            return str(stored)
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    value = str(uuid.uuid4())
+    temporary = path.with_name(f'{path.name}.{os.getpid()}.tmp')
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary.write_text(json.dumps({'installation_id': value}) + '\n', encoding='utf-8')
+        temporary.replace(path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        return None  # A per-call random id would inflate the hub's installation count.
+    return value
+
+
+def utc(timestamp):
+    return datetime.fromtimestamp(timestamp, UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def last_traceback(text):
+    """The last Python traceback in a log (with its chained causes), or None.
+
+    A job retries recognition and may print several tracebacks; the last one
+    is the exception that failed it. Returns {'type', 'message', 'traceback'}.
+    """
+    lines = text.splitlines()
+    starts = [index for index, line in enumerate(lines) if line.strip() == TRACEBACK_HEADER]
+    if not starts:
+        return None
+    position = len(starts) - 1
+
+    def block(start):
+        """Lines of one traceback up to and including its exception line."""
+        end = start + 1
+        while end < len(lines) and (lines[end].startswith((' ', '\t')) or not lines[end].strip()):
+            end += 1
+        return end  # index of the exception line (or len(lines) if cut off)
+
+    end = block(starts[position])
+    first = starts[position]
+    # Include chained tracebacks printed before the final one.
+    while position > 0:
+        previous = block(starts[position - 1])
+        between = [line.strip() for line in lines[previous + 1:first] if line.strip()]
+        if previous < first and between and all(line in CHAINED for line in between):
+            position -= 1
+            first = starts[position]
+        else:
+            break
+    exception = lines[end].strip() if end < len(lines) else ''
+    body = '\n'.join(lines[first:end + 1]).rstrip() + '\n'
+    if len(body.encode('utf-8')) > HUB_TRACEBACK:
+        body = body.encode('utf-8')[-HUB_TRACEBACK:].decode('utf-8', errors='ignore')
+    match = EXCEPTION_LINE.match(exception)
+    result = {'traceback': body}
+    if match:
+        result['type'] = match.group(1)
+        result['message'] = (match.group(2) or '')[:HUB_MESSAGE]
+    elif exception:
+        result['message'] = exception[:HUB_MESSAGE]
+    return result
+
+
+def job_event(folder, log_limit=JOB_LOG_TAIL):
+    """Report Hub event of one job; None for cancelled, unfinished or unreadable jobs."""
+    try:
+        job = json.loads((Path(folder) / 'job.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(job, dict) or job.get('cancelled'):
+        return None
+    status = str(job.get('status'))
+    if status not in {'done', 'error', 'failed'}:
+        return None
+    moment = next((job[key] for key in ('finished', 'started', 'created')
+                   if isinstance(job.get(key), (int, float)) and not isinstance(job.get(key), bool)), None)
+    if moment is None:
+        try:
+            moment = (Path(folder) / 'job.json').stat().st_mtime
+        except OSError:
+            return None
+    build = job.get('app_build')
+    event = {'id': f'job:{job.get("id") or Path(folder).name}', 'time_utc': utc(moment),
+             'status': 'succeeded' if status == 'done' else 'failed',
+             'operation': job.get('mode'), 'build': build if type(build) is int else None}
+    if event['operation'] is None:
+        del event['operation']
+    if status == 'done':
+        return event
+    user_message = str(job.get('error') or '')[:HUB_MESSAGE]
+    failure = None
+    try:
+        failure = last_traceback(tail(Path(folder) / 'run.log', log_limit).decode('utf-8', errors='replace'))
+    except OSError:
+        pass
+    if failure is None:
+        failure = {}
+    if not (failure.get('type') or failure.get('message')):
+        failure['message'] = user_message or 'Задание завершилось ошибкой'
+    event['error'] = failure
+    if user_message:
+        event['user_message'] = user_message
+    plan = job['device_plan'] if isinstance(job.get('device_plan'), dict) else {}
+    attributes = {'engine': job.get('engine'), 'device': plan.get('selected') or job.get('diarization_device'),
+                  'mode': job.get('mode'), 'task': job.get('task')}
+    attributes = {key: value for key, value in attributes.items() if isinstance(value, (str, int, float, bool))}
+    if attributes:
+        event['attributes'] = attributes
+    return event
+
+
+def backend_events(path):
+    """Unhandled backend (HTTP handler) errors recorded by the app as JSON lines."""
+    events = []
+    try:
+        lines = tail(path, EVENTS_TAIL).decode('utf-8', errors='replace').splitlines()
+    except OSError:
+        return events
+    for line in lines:
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(item, dict) or not isinstance(item.get('time'), (int, float)):
+            continue
+        trace = str(item.get('traceback') or '')[-HUB_TRACEBACK:]
+        error = {key: str(item[key])[:HUB_MESSAGE] for key in ('type', 'message') if item.get(key)}
+        if not error:
+            continue
+        if trace:
+            error['traceback'] = trace
+        digest = hashlib.sha256((trace or error.get('type', '') + error.get('message', '')).encode('utf-8')).hexdigest()[:16]
+        build = item.get('build')
+        events.append({'id': f'http:{utc(item["time"])}:{digest}', 'time_utc': utc(item['time']),
+                       'status': 'failed', 'operation': 'http', 'build': build if type(build) is int else None,
+                       'error': error})
+    return events
+
+
+def envelope(*, description, created, version, build_number, here, source):
+    value = {'format': HUB_FORMAT, 'app': HUB_APP, 'version': version, 'build': build_number, 'kind': 'bug',
+             'description': description, 'created_utc': created.strftime('%Y-%m-%dT%H:%M:%SZ'),
+             'platform': {'os': platform.platform(), 'arch': platform.machine(),
+                          'runtime': 'Python ' + sys.version.split()[0]}}
+    identifier = installation_id(here)
+    if identifier:
+        value['installation_id'] = identifier
+    if source:
+        value['source'] = source
+    return value
+
+
 class Bundle:
     def __init__(self, archive):
         self.archive, self.included, self.skipped = archive, [], []
@@ -83,6 +252,10 @@ class Bundle:
             self.included.append(name)
         except OSError as exc:
             self.skipped.append({'file': name, 'reason': type(exc).__name__})
+
+    def lines(self, name, rows):
+        self.archive.writestr(name, ''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows))
+        self.included.append(name)
 
     def section(self, name, produce):
         """A failing diagnostic source is recorded, never aborts the report."""
@@ -122,11 +295,13 @@ def summary(job_folders):
     return {'counts': counts, 'failed': failed}
 
 
-def build(*, description, value, here, version, build_number, sources=None, destination=None, clock=time.time):
+def build(*, description, value, here, version, build_number, sources=None, destination=None, clock=time.time,
+          source=None):
     """Write the report zip and return {path, included, skipped}.
 
     `sources` maps a section name to a zero-argument callable returning JSON data
     (diagnostics, components, storage...). Each is isolated from the others.
+    `source` is the Report Hub {repo, ref, commit} of the running code, if known.
     """
     if not isinstance(description, str) or not description.strip():
         raise ValueError('Опишите, что произошло или что нужно доработать')
@@ -172,6 +347,18 @@ def build(*, description, value, here, version, build_number, sources=None, dest
             component_logs = sorted(components.glob('*.log')) + sorted(components.glob('*/*.log'))
             for path in component_logs[:MAX_COMPONENT_LOGS]:
                 bundle.file('ai-components/' + path.relative_to(components).as_posix(), path, LOG_TAIL)
+            # Report Hub bundle format v1: the hub reads only this folder.
+            bundle.section('report-hub/envelope.json', lambda: envelope(
+                description=description, created=created, version=version, build_number=build_number,
+                here=here, source=source))
+            try:
+                rows = [event for event in map(job_event, job_folders) if event]
+                for log_folder in log_folders:
+                    rows += backend_events(log_folder / BACKEND_ERRORS)
+                bundle.lines('report-hub/events.jsonl', rows)
+            except Exception as exc:  # noqa: BLE001 - the legacy part of the report must survive
+                bundle.skipped.append({'file': 'report-hub/events.jsonl', 'reason': type(exc).__name__,
+                                       'message': str(exc)[:500]})
             bundle.json('manifest.json', {'included': bundle.included, 'skipped': bundle.skipped,
                                           'excluded_by_design': ['видео и аудио', 'расшифровки, переводы, конспекты',
                                                                  'запросы и ответы моделей', 'ключи, токены и пароли']})

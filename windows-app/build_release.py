@@ -139,6 +139,26 @@ def source_paths():
     return sorted({p for p in paths if '__pycache__' not in p.parts})
 
 
+def source_commit(root=ROOT):
+    """HEAD of a clean checkout, else None: a dirty tree is not that commit's code."""
+    def git(*args):
+        result = subprocess.run(['git', '-C', str(root), *args], capture_output=True, text=True, check=False)
+        return result.stdout.strip() if result.returncode == 0 else None
+    try:
+        commit = git('rev-parse', 'HEAD')
+        dirty = git('status', '--porcelain', '--untracked-files=no')
+    except OSError:
+        return None
+    if dirty is None or dirty or not commit or len(commit) != 40:
+        return None
+    return commit
+
+
+def build_info(version, build, commit):
+    """Packaged identity read by video_descriptor.build_info (problem reports, job.json)."""
+    return {'version': version, 'build': build, **({'commit': commit} if commit else {})}
+
+
 def expand_cabinet(cabinet, destination):
     # Git hooks prepend Git's usr/bin, which contains a different expand.exe
     # (GNU tab expansion). CAB extraction must use the Windows inbox utility.
@@ -253,6 +273,8 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
         shutil.copyfile(lock_file, folder / 'windows-app/release-wheels.json')
+        (folder / 'build-info.json').write_text(json.dumps(build_info(inputs['version'], read_build(), source_commit()), indent=2) + '\n',
+                                                encoding='utf-8')
         python_dir = folder / 'python'
         python_dir.mkdir()
         with zipfile.ZipFile(python_zip) as archive:

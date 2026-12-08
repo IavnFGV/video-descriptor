@@ -49,6 +49,33 @@ allow-list; values of secret-looking keys become `[скрыто]`. Logs and jobs
 upgrades, so a report from a newer build covers failures of older ones. Report
 creation is audited as `support_report`. Nothing is uploaded automatically.
 
+The archive also contains `report-hub/` in
+[Report Hub bundle format v1](https://github.com/IavnFGV/report-hub/blob/report-format-v1/docs/report-format.md);
+the rest of the layout is unchanged:
+
+- `report-hub/envelope.json`: `format: 1`, `app: "video-descriptor"`, version,
+  BUILD, `kind: "bug"`, the user's description, `created_utc`, `installation_id`,
+  `source` and `platform` (OS, architecture, Python; no host or user names).
+  `installation_id` is a random UUID4 created once in
+  `windows-app/runtime/installation.json` (not in the records or jobs folder).
+  `source` comes from [build_info.py](../../video_descriptor/build_info.py): a
+  packaged build reports `ref` `v{version}-build.{BUILD:04}` and `commit` from the
+  payload `build-info.json` (written by `build_release.py` only from a clean
+  checkout); a source checkout reports its branch and HEAD; otherwise it is omitted.
+- `report-hub/events.jsonl`: one line per archived job (same latest 300).
+  `done` → `succeeded`; `error`/`failed` without `cancelled` → `failed` with
+  `error.type`/`message`/`traceback` from the **last** traceback in `run.log`
+  (with chained causes) or `error.message` = `job.error`, plus `user_message` and
+  `attributes` (engine, selected device, mode, task). Cancelled and unfinished
+  jobs are not events. `id` is `job:<job id>`, `operation` is the job `mode`,
+  `build` is `app_build` stored in `job.json` at creation (`null` for older jobs).
+  Unhandled HTTP handler exceptions recorded in `runtime/logs/backend-errors.jsonl`
+  (type, message, traceback, time, version/BUILD; event `backend_request_failed`)
+  become `operation: "http"` events with id `http:<UTC time>:<traceback hash>`.
+  A client closing the connection (`ConnectionAbortedError`, `ConnectionResetError`,
+  `BrokenPipeError`, WinError 10053/10054) is not recorded.
+  The user's description appears only in the envelope (and legacy `report.json`).
+
 - `speech.json`, `transcript.json`, `transcript-edits.json`, `translations.json`:
   retain original speech and user overlays; inspect status/identity/revision.
 - Chunk request/response files and checkpoints: retain exact evidence locally.

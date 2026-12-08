@@ -41,6 +41,36 @@ def installation_id():
     return hashlib.sha256(str(HERE.resolve()).encode()).hexdigest()
 
 
+BACKEND_ERRORS = HERE / 'runtime' / 'logs' / 'backend-errors.jsonl'
+BACKEND_ERRORS_LIMIT = 2 * 1024 * 1024
+BACKEND_ERRORS_LOCK = threading.Lock()
+
+
+def client_disconnected(error):
+    """A client closing the connection while we write a response is not a backend failure."""
+    return (isinstance(error, (ConnectionAbortedError, ConnectionResetError, BrokenPipeError))
+            or getattr(error, 'winerror', None) in {10053, 10054})
+
+
+def record_backend_error(error, path=None, clock=time.time):
+    """Structured copy of an unhandled request-handler exception for the problem report."""
+    import traceback
+    path = Path(path or BACKEND_ERRORS)
+    line = json.dumps({'time': clock(), 'type': type(error).__name__, 'message': str(error)[:4000],
+                       'traceback': ''.join(traceback.format_exception(error))[-64 * 1024:],
+                       'version': VERSION, 'build': BUILD}, ensure_ascii=False) + '\n'
+    with BACKEND_ERRORS_LOCK:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if path.stat().st_size > BACKEND_ERRORS_LIMIT:
+                kept = path.read_bytes()[-BACKEND_ERRORS_LIMIT // 2:]
+                path.write_bytes(kept.split(b'\n', 1)[-1])
+        except FileNotFoundError:
+            pass
+        with path.open('a', encoding='utf-8') as target:
+            target.write(line)
+
+
 class NativeHTTPServer(ThreadingHTTPServer):
     request_queue_size = 32  # Concurrent startup checks must not drop loopback connections.
     # POSIX needs SO_REUSEADDR to restart while closed connections are in
@@ -51,6 +81,17 @@ class NativeHTTPServer(ThreadingHTTPServer):
         if os.name == 'nt':
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
+
+    def handle_error(self, request, client_address):
+        error = sys.exc_info()[1]
+        if error is not None and not client_disconnected(error):
+            try:
+                record_backend_error(error)
+                from video_descriptor.action_history import record
+                record('backend_request_failed', status='error', reason=type(error).__name__)
+            except Exception:
+                LOGGER.exception('Could not record backend error')
+        super().handle_error(request, client_address)
 
 
 def config():
@@ -391,8 +432,10 @@ def make_handler(value, instance, updates=None):
                     sources['components'] = components.snapshot
                 if storage is not None:
                     sources['storage'] = storage.snapshot
+                from video_descriptor.build_info import source
                 result = support_report.build(description=body.get('description'), value=value, here=HERE,
-                                              version=VERSION, build_number=BUILD, sources=sources)
+                                              version=VERSION, build_number=BUILD, sources=sources,
+                                              source=source())
             except (ValueError, TypeError) as exc:
                 record('support_report', status='error', reason=type(exc).__name__)
                 return self.json_response(400, {'error': str(exc)})

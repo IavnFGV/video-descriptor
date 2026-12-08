@@ -58,6 +58,8 @@ def enqueue(root, name, task, model, base_url, *, notes_model=None, construction
                'mode': 'postprocess', 'task': task, 'folder': version.name, 'source_folder': name,
                'translation_model': model, 'translation_base_url': base_url.rstrip('/'),
                'status': 'queued', 'created': time.time(), 'stage': 'queued'}
+        from .build_info import job_fields
+        job.update(job_fields())
         if translation_provider:
             job['translation_provider'] = translation_provider
         if config and config['result_kind'] == 'article':

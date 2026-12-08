@@ -1,7 +1,9 @@
 import importlib.util
 import json
+import platform
 import sys
 import threading
+import uuid
 import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -155,3 +157,175 @@ def test_endpoint_requires_instance_records_audit_and_works_without_setup_lock(t
     logged = [json.loads(line) for line in events.read_text(encoding='utf-8').splitlines()]
     assert any(e['action'] == 'support_report' and e['status'] == 'done' for e in logged)
     assert any(e.get('route') == '/api/support/report' and e['action'] == 'operation_finished' for e in logged)
+
+
+TRACEBACK_OLD = '''Traceback (most recent call last):
+  File "D:\\\\app\\\\video_descriptor\\\\speech_devices.py", line 143, in recognize
+    return self.recover(directory)
+TimeoutError: worker timed out
+'''
+TRACEBACK_LAST = '''Traceback (most recent call last):
+  File "D:\\\\app\\\\video_descriptor\\\\jobs.py", line 20, in write_json
+    raise OSError(path)
+OSError: first
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\\\\app\\\\video_descriptor\\\\atomic_file.py", line 116, in write_text
+    with tempfile.NamedTemporaryFile(dir=path.parent):
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\\\x\\\\.vad.json.tmp'
+'''
+
+
+def hub_jobs(workspace):
+    jobs = workspace / 'output/jobs'
+    rows = {
+        'ok-job': {'status': 'done', 'mode': 'postprocess', 'task': 'notes', 'app_version': '0.9.6', 'app_build': 18,
+                   'created': 1796734000.0, 'finished': 1796734100.5},
+        'crashed-job': {'status': 'error', 'mode': 'audio', 'engine': 'whisper-local', 'cancelled': False,
+                        'device_plan': {'selected': 'GPU', 'backends': [{'command': ['python.exe']}]},
+                        'error': 'Распознавание прервано', 'created': 1796734689.7, 'finished': 1796734847.6},
+        'plain-error': {'status': 'error', 'mode': 'postprocess', 'task': 'notes', 'app_version': '0.9.6',
+                        'app_build': 18, 'error': 'LM Studio: модель не загружена', 'finished': 1796734900.0},
+        'stopped-job': {'status': 'error', 'mode': 'audio', 'cancelled': True, 'error': 'Остановлено по вашей команде.',
+                        'finished': 1796734950.0},
+        'queued-job': {'status': 'queued', 'mode': 'audio', 'created': 1796734960.0},
+    }
+    for name, job in rows.items():
+        (jobs / name).mkdir(parents=True, exist_ok=True)
+        (jobs / name / 'job.json').write_text(json.dumps({'id': name, **job}), encoding='utf-8')
+    (jobs / 'crashed-job/run.log').write_text(
+        '15:01:30 Извлечение аудио\n' + TRACEBACK_OLD + '15:03:22 Повтор\n' + TRACEBACK_LAST + '15:04:00 конец\n', encoding='utf-8')
+    (jobs / 'plain-error/run.log').write_text('15:00 Конспект\n', encoding='utf-8')
+
+
+def hub_build(tmp_path, here, value, clock=lambda: 1796740000.0, description='Распознавание падает на GPU'):
+    return support_report.build(description=description, value=value, here=here, version='0.9.6', build_number=18,
+                                destination=tmp_path / 'desktop', clock=clock,
+                                source={'repo': 'IavnFGV/video-descriptor', 'ref': 'v0.9.6-build.0018',
+                                        'commit': 'a' * 40})
+
+
+def hub_files(path):
+    files = read(path)
+    events = [json.loads(line) for line in files['report-hub/events.jsonl'].decode('utf-8').splitlines()]
+    return files, json.loads(files['report-hub/envelope.json']), {event['id']: event for event in events}
+
+
+def test_report_hub_envelope_follows_format_v1(tmp_path, monkeypatch):
+    monkeypatch.delenv('VIDEO_DESCRIPTOR_EVENTS', raising=False)
+    here, value = installation(tmp_path)
+    files, envelope, _ = hub_files(hub_build(tmp_path, here, value)['path'])
+    assert {'format', 'app', 'version', 'kind', 'created_utc'} <= set(envelope)
+    assert envelope['format'] == 1 and envelope['app'] == 'video-descriptor' and envelope['kind'] == 'bug'
+    assert envelope['version'] == '0.9.6' and envelope['build'] == 18
+    assert envelope['created_utc'] == '2026-12-08T14:26:40Z'
+    assert envelope['description'] == 'Распознавание падает на GPU'
+    assert envelope['source'] == {'repo': 'IavnFGV/video-descriptor', 'ref': 'v0.9.6-build.0018', 'commit': 'a' * 40}
+    assert str(uuid.UUID(envelope['installation_id'])) == envelope['installation_id']
+    assert uuid.UUID(envelope['installation_id']).version == 4
+    assert set(envelope['platform']) == {'os', 'arch', 'runtime'}
+    assert envelope['platform']['runtime'].startswith('Python 3.')
+    assert platform.node() not in json.dumps(envelope['platform'])
+    # The pre-existing archive layout is unchanged.
+    assert {'report.json', 'config.json', 'manifest.json', 'jobs/failed-job/job.json'} <= set(files)
+    assert 'report-hub/envelope.json' in json.loads(files['manifest.json'])['included']
+
+
+def test_report_hub_events_for_failed_succeeded_and_cancelled_jobs(tmp_path, monkeypatch):
+    monkeypatch.delenv('VIDEO_DESCRIPTOR_EVENTS', raising=False)
+    here, value = installation(tmp_path)
+    hub_jobs(Path(value['workspace']))
+    _, _, events = hub_files(hub_build(tmp_path, here, value)['path'])
+    assert 'job:stopped-job' not in events and 'job:queued-job' not in events
+    assert events['job:ok-job'] == {'id': 'job:ok-job', 'time_utc': '2026-12-08T12:48:20Z', 'status': 'succeeded',
+                                    'operation': 'postprocess', 'build': 18}
+    crashed = events['job:crashed-job']
+    assert crashed['status'] == 'failed' and crashed['operation'] == 'audio'
+    assert crashed['build'] is None  # Jobs created before this change carry no build.
+    assert crashed['time_utc'] == '2026-12-08T13:00:47Z'
+    assert crashed['user_message'] == 'Распознавание прервано'
+    assert crashed['attributes'] == {'engine': 'whisper-local', 'device': 'GPU', 'mode': 'audio'}
+    # The last traceback (with its chained cause) failed the job, not the earlier retry.
+    assert crashed['error']['type'] == 'FileNotFoundError'
+    assert crashed['error']['message'].startswith('[Errno 2] No such file or directory')
+    assert crashed['error']['traceback'].startswith('Traceback (most recent call last):')
+    assert 'During handling of the above exception' in crashed['error']['traceback']
+    assert 'TimeoutError' not in crashed['error']['traceback']
+    assert crashed['error']['traceback'].rstrip().endswith(".vad.json.tmp'")
+    plain = events['job:plain-error']
+    assert plain['error'] == {'message': 'LM Studio: модель не загружена'} and plain['build'] == 18
+    # Existing fixture jobs: one done, one interrupted without a traceback.
+    assert events['job:done-job']['status'] == 'succeeded'
+    assert events['job:failed-job']['error'] == {'message': 'Рабочий процесс был прерван'}
+
+
+def test_report_hub_ids_stable_description_private_and_installation_kept(tmp_path, monkeypatch):
+    monkeypatch.delenv('VIDEO_DESCRIPTOR_EVENTS', raising=False)
+    here, value = installation(tmp_path)
+    hub_jobs(Path(value['workspace']))
+    first = hub_files(hub_build(tmp_path, here, value, description='ОПИСАНИЕ-ПОЛЬЗОВАТЕЛЯ')['path'])
+    second = hub_files(hub_build(tmp_path, here, value, clock=lambda: 1796743600.0,
+                                 description='ОПИСАНИЕ-ПОЛЬЗОВАТЕЛЯ')['path'])
+    assert first[2] == second[2]
+    assert first[1]['installation_id'] == second[1]['installation_id'] == support_report.installation_id(here)
+    assert (here / 'runtime/installation.json').is_file()
+    assert not list(Path(value['workspace']).rglob('installation.json'))
+    hub = first[0]['report-hub/events.jsonl']
+    assert 'ОПИСАНИЕ-ПОЛЬЗОВАТЕЛЯ'.encode() not in hub
+    assert 'ОПИСАНИЕ-ПОЛЬЗОВАТЕЛЯ'.encode() in first[0]['report-hub/envelope.json']
+    for private in (b'PRIVATE PROMPT', b'SECRET-KEY', b'SECRET-TOKEN', b'PRIVATE TRANSCRIPT'):
+        assert private not in b''.join(first[0].values())
+    assert b'python.exe' not in hub  # device plan commands stay out of attributes
+
+
+def test_installation_id_unavailable_state_is_omitted(tmp_path, monkeypatch):
+    here = tmp_path / 'windows-app'
+    here.mkdir()
+    (here / 'runtime').write_text('not a folder', encoding='utf-8')
+    assert support_report.installation_id(here) is None
+    envelope = support_report.envelope(description='x', created=support_report.datetime.now(support_report.UTC),
+                                       version='0.9.6', build_number=None, here=here, source=None)
+    assert 'installation_id' not in envelope and 'source' not in envelope and envelope['build'] is None
+
+
+def test_last_traceback_handles_missing_and_cut_tracebacks():
+    assert support_report.last_traceback('only progress\n') is None
+    cut = support_report.last_traceback('Traceback (most recent call last):\n  File "x.py", line 1, in f\n')
+    assert 'type' not in cut and 'message' not in cut
+    bare = support_report.last_traceback('Traceback (most recent call last):\n  File "x.py", line 1\nKeyboardInterrupt\n')
+    assert bare['type'] == 'KeyboardInterrupt' and bare['message'] == ''
+
+
+def test_backend_errors_become_http_events_without_disconnect_noise(tmp_path, monkeypatch):
+    monkeypatch.delenv('VIDEO_DESCRIPTOR_EVENTS', raising=False)
+    spec = importlib.util.spec_from_file_location('support_backend_app', ROOT / 'windows-app/app.py')
+    app = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(app)
+    here, value = installation(tmp_path)
+    target = here / 'runtime/logs/backend-errors.jsonl'
+    try:
+        raise KeyError('speech')
+    except KeyError as exc:
+        app.record_backend_error(exc, path=target, clock=lambda: 1796734000.0)
+    assert app.client_disconnected(ConnectionAbortedError(10053, 'aborted'))
+    assert app.client_disconnected(BrokenPipeError())
+    assert not app.client_disconnected(KeyError('x'))
+    recorded = []
+    monkeypatch.setattr(app, 'record_backend_error', lambda error: recorded.append(error))
+    server = app.NativeHTTPServer.__new__(app.NativeHTTPServer)
+    for error in (ConnectionResetError(10054, 'reset'), ValueError('bad state')):
+        try:
+            raise error
+        except (ConnectionResetError, ValueError):
+            monkeypatch.setattr(ThreadingHTTPServer, 'handle_error', lambda *args: None)
+            server.handle_error(None, ('127.0.0.1', 1))
+    assert [type(e) for e in recorded] == [ValueError]
+    first = hub_files(hub_build(tmp_path, here, value)['path'])[2]
+    second = hub_files(hub_build(tmp_path, here, value, clock=lambda: 1796743600.0)['path'])[2]
+    http = [event for event in first.values() if event.get('operation') == 'http']
+    assert len(http) == 1 and http[0]['id'].startswith('http:2026-12-08T12:46:40Z:')
+    assert http[0]['error']['type'] == 'KeyError' and 'raise KeyError' in http[0]['error']['traceback']
+    assert http[0]['status'] == 'failed' and http[0]['build'] == app.BUILD
+    assert http[0]['id'] in second

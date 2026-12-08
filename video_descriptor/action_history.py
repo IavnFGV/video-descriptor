@@ -96,6 +96,7 @@ def describe(event):
     labels['update_check'] = 'Проверка обновлений'
     labels['update_cache'] = 'Кэш обновлений'
     labels['support_report'] = 'Отчёт о проблеме'
+    labels['backend_request_failed'] = 'Внутренняя ошибка обработки запроса'
     labels['speech_progress_save_failed'] = 'Индикатор прогресса временно недоступен'
     labels['speech_result_save_failed'] = 'Не удалось сохранить результат распознавания'
     values = [labels.get(event['action'], event['action'])]

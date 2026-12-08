@@ -149,6 +149,15 @@ Known Folder Desktop (fallback — `~/Desktop`, затем home) и выделя
 `manifest.json` и не прерывает отчёт. HTTP audit и `support_report` в action history
 фиксируют результат без текста описания. Сетевой отправки нет. Состав пакета — в
 [руководстве по отладке](development/debugging.md#artifacts-and-logs).
+Архив дополнительно содержит `report-hub/envelope.json` и `report-hub/events.jsonl`
+в формате Report Hub v1. Идентичность сборки даёт `video_descriptor/build_info.py`:
+в пакете — `build-info.json` (version, BUILD, commit чистого checkout), в исходниках —
+`release-inputs.json`/`BUILD` и ветка Git. Новые `job.json` всех очередей сохраняют
+`app_version`/`app_build` при создании. `NativeHTTPServer.handle_error` пишет
+необработанные исключения обработчика в `runtime/logs/backend-errors.jsonl`
+(с ограничением 2 МиБ) и событие `backend_request_failed`; обрыв соединения клиентом
+не записывается. `installation_id` отчёта — UUID4 в `windows-app/runtime/installation.json`;
+прежний `installation_id()` (хэш пути) по-прежнему используется только для блокировки экземпляра.
 
 12.11.2026: нераспознанные интервалы доступны по нажатию из панели расшифровки. Счётчик «участков без таймкодов» показывает отдельную кнопку на каждый интервал с его началом; нажатие прокручивает список расшифровки к интервалу, отмечает его и переводит воспроизведение на его время. Счётчик перерисовывается только при изменении снимка, поэтому опрос не забирает фокус. API, payload, revision/dirty guards и прежний порядок интервалов сохранены.
 

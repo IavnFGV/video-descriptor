@@ -1,5 +1,17 @@
 # История изменений
 
+08.12.2026: архив «Сообщить о проблеме» содержит папку `report-hub/` в формате
+Report Hub v1: `envelope.json` (версия, сборка, описание, случайный
+`installation_id`, `source` с тегом сборки и коммитом, платформа) и `events.jsonl`
+(по событию на завершённое или упавшее задание; у упавших — последний traceback
+из `run.log`). Новые задания записывают `app_version`/`app_build` в `job.json`;
+`build_release.py` кладёт в пакет `build-info.json` с коммитом чистого checkout
+(`video_descriptor/build_info.py`). Необработанные исключения HTTP-обработчика
+пишутся в `runtime/logs/backend-errors.jsonl` и попадают в события как
+`operation: "http"`; обрыв соединения клиентом не записывается. Остальной состав
+архива не изменился. Версия Windows-пакета повышена до 0.9.6. Проверено:
+`tests/test_support_report.py`, `tests/test_build_info.py`, `scripts/check-fast.py`.
+
 08.12.2026: в «Справке» Windows-приложения добавлен пункт «Сообщить о проблеме…».
 Он собирает на рабочий стол zip с описанием, версией, диагностикой, журналами,
 состоянием задач и журналами AI-компонентов (`windows-app/support_report.py`,

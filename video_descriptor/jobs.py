@@ -80,6 +80,8 @@ def enqueue(root, stream, length, filename, title="", thinking=False, mode="lect
     job = {"id": id, "video": str(video), "filename": filename, "title": title,
            "thinking": thinking, "mode": mode, "engine": engine,
            "status": "queued", "created": time.time(), "folder": None}
+    from .build_info import job_fields
+    job.update(job_fields())
     job.update(language=language, speech_only=speech_only)
     if device_plan is not None:
         job['device_plan'] = device_plan
