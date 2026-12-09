@@ -22,6 +22,23 @@ from .library import lecture_info, library_page, save_title
 from .live import runs, snapshot
 
 
+def list_jobs(root):
+    """Stored jobs for the library, with the media duration from the recording manifest."""
+    result = []
+    for path in jobs_dir(root).glob("*/job.json"):
+        job = read_json(path, {})
+        if job.get("status") == "deleted":
+            continue
+        folder = job.get("folder")
+        if isinstance(folder, str) and folder and Path(folder).name == folder:
+            manifest = read_json(root / "output" / folder / "manifest.json", {})
+            duration = manifest.get("processed_duration") if isinstance(manifest, dict) else None
+            if isinstance(duration, (int, float)) and not isinstance(duration, bool) and duration > 0:
+                job = {**job, "duration": duration}
+        result.append(job)
+    return result
+
+
 class RangeRequestHandler(SimpleHTTPRequestHandler):
     byte_range = None
 
@@ -164,7 +181,7 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                     return self.json_response(200, variants(root, folder=params.get('folder', [''])[0],
                                                            job=params.get('job', [''])[0]))
                 if path == "/api/jobs":
-                    return self.json_response(200, [job for p in jobs_dir(root).glob("*/job.json") if (job := read_json(p, {})).get("status") != "deleted"])
+                    return self.json_response(200, list_jobs(root))
                 if path == "/api/job":
                     id = params.get("id", [""])[0]
                     if not re.fullmatch(r"[0-9a-f]{32}", id):

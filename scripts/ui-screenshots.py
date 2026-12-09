@@ -1,6 +1,6 @@
 """Fixture screenshots of every desktop screen for visual review.
 
-python scripts/ui-screenshots.py OUTPUT_DIR [--widths 1000 1600]
+PYTHONUTF8=1 python scripts/ui-screenshots.py OUTPUT_DIR [--widths 1000 1600]
 
 Starts the shared server over a temporary workspace with synthetic recordings and
 native fixtures, opens headless Edge and saves full-page PNGs of the library, new

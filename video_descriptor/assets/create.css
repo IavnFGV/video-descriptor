@@ -41,6 +41,17 @@
 :where(details,section,article,.card,dialog)>:where(label,.vd-field,textarea,select,input)+:where(button,.vd-button,.vd-actions){margin-block-start:var(--vd-control-gap)}
 :where(details,section,article,.card,dialog)>button+button{margin-inline-start:var(--vd-control-gap)}
 
+/* Catalogue rows share the library row: name, secondary meta, optional action. */
+.record-list{display:grid;gap:var(--vd-space-1);padding:var(--vd-space-2);background:var(--vd-surface);border:1px solid var(--vd-border);border-radius:var(--vd-radius-card)}
+.record-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title action' 'meta action';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-3);margin:0;border:0;border-radius:var(--vd-radius-control);background:transparent;transition:background-color var(--vd-motion)}
+.record-row:hover{background:var(--vd-subtle)}
+.record-row>.record-row-link{grid-area:title;font-size:var(--vd-body);min-width:0;color:var(--vd-text);font-weight:var(--vd-medium);text-decoration:none;overflow-wrap:anywhere}
+.record-row-link::after{content:'';position:absolute;inset:0;border-radius:inherit}
+.record-row-link:focus-visible{outline:none}
+.record-row:has(.record-row-link:focus-visible){outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
+.record-row .job-meta{grid-area:meta;color:var(--vd-muted);font-size:var(--vd-label);font-variant-numeric:tabular-nums}
+.record-row>.vd-button{grid-area:action;position:relative;z-index:1}
+
 /* Source: design-system/surfaces.css */
 /* Shared production foundations, including dynamically created controls. */
 *{box-sizing:border-box}
@@ -415,8 +426,8 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 /* Readiness is silent when everything works; it speaks only when action is needed. */
 #bootstrap-notice:not([data-state=attention]){display:none}
 .vd-desktop #bootstrap-message{margin:0}.vd-desktop #bootstrap-notice button{margin-top:var(--vd-space-2)}
-.vd-desktop .job{min-height:64px;padding:var(--vd-space-4) var(--vd-space-2);gap:var(--vd-space-4)}
-.vd-desktop .job strong{font-weight:var(--vd-medium);font-size:var(--vd-body)}
+.vd-desktop .job{min-height:56px}
+.vd-desktop #jobs{margin:0 calc(-1 * var(--vd-space-3))}
 .vd-desktop #setup-wizard{max-width:none}
 .vd-desktop #setup-wizard:not([hidden]){display:grid;grid-template-columns:var(--vd-settings-nav) minmax(0,1fr);gap:var(--vd-space-6);align-items:start}
 /* Settings: a vertical section list on the left, the selected section on the right. */
@@ -475,9 +486,7 @@ html[data-workspace-layout=stacked] .vd-desktop.recording-workspace.has-recordin
 html[data-view-video=false] .vd-desktop.recording-workspace.has-recording .studio-layout{grid-template-columns:minmax(0,1fr)}
 html[data-workspace-layout=stacked] .vd-desktop.recording-workspace.has-recording #speech-feed{max-height:55vh}
 .vd-desktop .library-heading{margin-bottom:var(--vd-space-4)}
-.vd-desktop #records>article{padding:var(--vd-space-4);margin-bottom:var(--vd-space-3)}
-.vd-desktop #records>article>a:first-child{font-size:var(--vd-reading);font-weight:var(--vd-medium);text-decoration:none}
-.vd-desktop #records>article>p{font-size:var(--vd-label);margin:var(--vd-space-2) 0}
+
 .vd-desktop #personal-notes{padding:var(--vd-space-4)}
 .vd-desktop .notes-toolbar{gap:var(--vd-control-gap);flex-wrap:wrap;padding-bottom:var(--vd-space-3);border-bottom:1px solid var(--vd-border)}
 .vd-desktop #personal-preview{max-width:var(--vd-reading-width);font-size:var(--vd-reading);line-height:1.7}

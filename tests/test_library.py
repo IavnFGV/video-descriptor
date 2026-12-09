@@ -47,7 +47,7 @@ def test_saved_title_is_shared_survives_refresh_and_appears_in_library(tmp_path)
         page = requests.get(base + "/output/", timeout=5).text
         assert "Лекция AWS &lt;test&gt; [original.mp4]" in page
         assert "Лекция AWS <test>" not in page
-        assert library_page(tmp_path / "output").count('<article class="vd-panel">') == 1
+        assert library_page(tmp_path / "output").count('<article class="record-row">') == 1
         assert video.read_bytes() == b"video"
         assert requests.post(url, json={"title": "x" * 201}, timeout=5).status_code == 400
         assert requests.post(url, json={"title": "changed"}, headers={"Origin": "https://other.example"}, timeout=5).status_code == 403
@@ -74,8 +74,8 @@ def test_speech_only_report_is_not_advertised_as_ready_notes(tmp_path):
     (folder / "speech.json").write_text('{}')
     (folder / "report.html").write_text('legacy speech report')
     page = library_page(tmp_path / "output")
-    assert "Конспект ещё не создан" in page
-    assert "Читать конспект" not in page
+    assert '<span class="job-meta">Расшифровка</span>' in page
+    assert "Открыть конспект" not in page
     assert 'href="/create?folder=speech-only"' in page
 
 

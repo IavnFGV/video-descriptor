@@ -59,8 +59,8 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 /* Readiness is silent when everything works; it speaks only when action is needed. */
 #bootstrap-notice:not([data-state=attention]){display:none}
 .vd-desktop #bootstrap-message{margin:0}.vd-desktop #bootstrap-notice button{margin-top:var(--vd-space-2)}
-.vd-desktop .job{min-height:64px;padding:var(--vd-space-4) var(--vd-space-2);gap:var(--vd-space-4)}
-.vd-desktop .job strong{font-weight:var(--vd-medium);font-size:var(--vd-body)}
+.vd-desktop .job{min-height:56px}
+.vd-desktop #jobs{margin:0 calc(-1 * var(--vd-space-3))}
 .vd-desktop #setup-wizard{max-width:none}
 .vd-desktop #setup-wizard:not([hidden]){display:grid;grid-template-columns:var(--vd-settings-nav) minmax(0,1fr);gap:var(--vd-space-6);align-items:start}
 /* Settings: a vertical section list on the left, the selected section on the right. */
@@ -119,9 +119,7 @@ html[data-workspace-layout=stacked] .vd-desktop.recording-workspace.has-recordin
 html[data-view-video=false] .vd-desktop.recording-workspace.has-recording .studio-layout{grid-template-columns:minmax(0,1fr)}
 html[data-workspace-layout=stacked] .vd-desktop.recording-workspace.has-recording #speech-feed{max-height:55vh}
 .vd-desktop .library-heading{margin-bottom:var(--vd-space-4)}
-.vd-desktop #records>article{padding:var(--vd-space-4);margin-bottom:var(--vd-space-3)}
-.vd-desktop #records>article>a:first-child{font-size:var(--vd-reading);font-weight:var(--vd-medium);text-decoration:none}
-.vd-desktop #records>article>p{font-size:var(--vd-label);margin:var(--vd-space-2) 0}
+
 .vd-desktop #personal-notes{padding:var(--vd-space-4)}
 .vd-desktop .notes-toolbar{gap:var(--vd-control-gap);flex-wrap:wrap;padding-bottom:var(--vd-space-3);border-bottom:1px solid var(--vd-border)}
 .vd-desktop #personal-preview{max-width:var(--vd-reading-width);font-size:var(--vd-reading);line-height:1.7}

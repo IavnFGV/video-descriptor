@@ -218,14 +218,44 @@
       if(!d.npu.ready&&d.npu_startup?.exit_code!==undefined)$('npu-notice').textContent=`Не удалось загрузить модель (код ${d.npu_startup.exit_code}). Подробности в windows-app/runtime/logs/npu.log. Окружение автоматически не переустанавливается.`;
     } catch(e) { $('system-dot').className='dot';$('system-status').textContent='Нет связи с приложением';$('start').disabled=true;$('device-status').textContent='Не удалось проверить готовность. Обновите диагностику перед запуском.';message('Приложение недоступно: '+e.message,true); }
   }
+  // Postprocess jobs title the recording as «Конспект · file.mp4»; the list shows the name and the kind separately.
+  const recordKinds=['Конспект и перевод','Конспект','Статья','Участники','Перевод'];
+  function recordTitle(job){
+    const text=job.title||job.filename||'Запись';
+    const kind=recordKinds.find(item=>text.startsWith(item+' · '));
+    return kind?{kind,name:text.slice(kind.length+3)||text}:{kind:job.mode==='notes'?'Конспект':'',name:text};
+  }
+  function recordDate(seconds){
+    if(!(seconds>0))return '';
+    const date=new Date(seconds*1000),today=new Date(),time=date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    const days=Math.round((new Date(today.toDateString())-new Date(date.toDateString()))/86400000);
+    if(days===0)return 'Сегодня, '+time;
+    if(days===1)return 'Вчера, '+time;
+    return date.toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:date.getFullYear()===today.getFullYear()?undefined:'numeric'})+', '+time;
+  }
+  function recordDuration(seconds){
+    if(!(seconds>0))return '';
+    const total=Math.round(seconds),h=Math.floor(total/3600),m=Math.floor(total%3600/60),sec=total%60;
+    return h?h+' ч '+m+' мин':m?m+' мин':sec+' с';
+  }
   async function jobs() {
     const all=await api('/api/jobs');
     const seen=new Set();
     const recordings=all.sort((a,b)=>b.created-a.created).filter(job=>{const key=job.video||job.id;if(seen.has(key))return false;seen.add(key);return true;});
     const buttons=recordings.map(job=>{
-      const b=document.createElement('a');b.className='job';b.href='?job='+encodeURIComponent(job.id)+'#records';b.dataset.job=job.id;if(job.id===selected)b.setAttribute('aria-current','true');const title=document.createElement('strong');title.textContent=job.title||job.filename;const state=document.createElement('span');state.className='vd-status';state.dataset.tone=job.cancelled?'neutral':{running:'info',done:'success',error:'danger'}[job.status]||'neutral';state.textContent=(job.mode==='notes'?'Конспект · ':'')+(job.cancelled?'Остановлено':statusNames[job.status]||job.status);b.append(title,state);b.onclick=e=>{if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();select(job.id);};return b;
+      const b=document.createElement('a');b.className='job';b.href='?job='+encodeURIComponent(job.id)+'#records';b.dataset.job=job.id;if(job.id===selected)b.setAttribute('aria-current','true');
+      const {kind,name}=recordTitle(job);
+      const title=document.createElement('strong');title.textContent=name;
+      const meta=document.createElement('span');meta.className='job-meta';meta.textContent=[recordDate(job.created),recordDuration(job.duration),kind].filter(Boolean).join(' · ');
+      b.append(title,meta);
+      // A finished recording is the normal case; only unusual states carry a badge.
+      if(job.cancelled||job.status!=='done'){
+        const state=document.createElement('span');state.className='vd-status';state.dataset.tone=job.cancelled?'neutral':{running:'info',error:'danger'}[job.status]||'neutral';
+        state.textContent=job.cancelled?'Остановлено':statusNames[job.status]||job.status;b.append(state);
+      }
+      b.onclick=e=>{if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();select(job.id);};return b;
     });
-    const key=JSON.stringify(all.map(job=>[job.id,job.title,job.filename,job.status,job.mode]));
+    const key=JSON.stringify(all.map(job=>[job.id,job.title,job.filename,job.status,job.mode,job.duration,job.cancelled]));
     if($('jobs').dataset.content!==key){
       $('jobs').dataset.content=key;
       if(buttons.length)$('jobs').replaceChildren(...buttons);

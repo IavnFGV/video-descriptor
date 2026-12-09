@@ -52,6 +52,18 @@ def save_title(folder, title):
     return lecture_info(folder)
 
 
+def _manifest_duration(folder):
+    try:
+        value = json.loads((folder / "manifest.json").read_text()).get("processed_duration")
+    except (ValueError, OSError, AttributeError):
+        return ""
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
+        return ""
+    total = round(value)
+    hours, minutes = divmod(total // 60, 60)
+    return f"{hours} ч {minutes} мин" if hours else f"{minutes} мин" if minutes else f"{total} с"
+
+
 def library_page(output):
     lectures = {}
     if output.is_dir():
@@ -74,17 +86,19 @@ def library_page(output):
         ready = ((folder / "report.html").is_file()
                  and (not (folder / "speech.json").is_file() or (folder / "notes.json").is_file()))
         url = "/create?folder=" + quote(folder.name)
-        status = "Конспект готов" if ready else "Конспект ещё не создан"
+        meta = ["Конспект готов" if ready else "Расшифровка"]
         if (ready and (folder / "analysis-errors.json").exists()
                 and json.loads((folder / "analysis-errors.json").read_text())):
-            status = "Конспект с пропущенными фрагментами"
+            meta = ["Конспект с пропусками"]
         if not score[0]:
-            status += " · фрагмент записи"
-        report_link = (f'<a class="vd-link" href="{url}&amp;stage=notes">Читать конспект →</a>'
+            meta.append("фрагмент записи")
+        duration = _manifest_duration(folder)
+        if duration:
+            meta.insert(0, duration)
+        report_link = (f'<a class="vd-button vd-button--compact" href="{url}&amp;stage=notes">Открыть конспект</a>'
                        if ready else "")
-        cards.append(f'<article class="vd-panel"><a class="vd-link" href="{url}">{html.escape(info["display"])}</a>'
-                     f'<p>{status}</p><div class="vd-actions"><a class="vd-link" href="{url}">Открыть запись →</a>'
-                     f'{report_link}</div></article>')
+        cards.append(f'<article class="record-row"><a class="record-row-link" href="{url}">{html.escape(info["display"])}</a>'
+                     f'<span class="job-meta">{html.escape(" · ".join(meta))}</span>{report_link}</article>')
     return ('<!doctype html><html lang="ru"><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Записи · Video Descriptor</title>'
@@ -97,5 +111,5 @@ def library_page(output):
             '<a href="/#settings">Настройки AI</a><a href="/#diagnostics">Диагностика</a></nav>'
             '<main id="records" tabindex="-1"><div class="library-heading"><h1>Записи</h1>'
             '<a class="vd-button vd-button--primary" data-desktop-command="new" data-desktop-navigation href="/create">Новая запись</a></div>'
-            '<p>Откройте запись для просмотра расшифровки и конспекта.</p>'
-            + ("".join(cards) or '<p>Готовых материалов пока нет.</p>') + '</main></html>')
+            + ('<div class="record-list">' + "".join(cards) + '</div>' if cards
+               else '<p class="empty">Здесь появятся добавленные записи.</p>') + '</main></html>')

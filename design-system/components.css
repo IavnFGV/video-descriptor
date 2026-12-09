@@ -37,3 +37,14 @@
 .vd-control-group+.vd-control-group{margin-block-start:var(--vd-group-gap)}
 :where(details,section,article,.card,dialog)>:where(label,.vd-field,textarea,select,input)+:where(button,.vd-button,.vd-actions){margin-block-start:var(--vd-control-gap)}
 :where(details,section,article,.card,dialog)>button+button{margin-inline-start:var(--vd-control-gap)}
+
+/* Catalogue rows share the library row: name, secondary meta, optional action. */
+.record-list{display:grid;gap:var(--vd-space-1);padding:var(--vd-space-2);background:var(--vd-surface);border:1px solid var(--vd-border);border-radius:var(--vd-radius-card)}
+.record-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title action' 'meta action';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-3);margin:0;border:0;border-radius:var(--vd-radius-control);background:transparent;transition:background-color var(--vd-motion)}
+.record-row:hover{background:var(--vd-subtle)}
+.record-row>.record-row-link{grid-area:title;font-size:var(--vd-body);min-width:0;color:var(--vd-text);font-weight:var(--vd-medium);text-decoration:none;overflow-wrap:anywhere}
+.record-row-link::after{content:'';position:absolute;inset:0;border-radius:inherit}
+.record-row-link:focus-visible{outline:none}
+.record-row:has(.record-row-link:focus-visible){outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
+.record-row .job-meta{grid-area:meta;color:var(--vd-muted);font-size:var(--vd-label);font-variant-numeric:tabular-nums}
+.record-row>.vd-button{grid-area:action;position:relative;z-index:1}
