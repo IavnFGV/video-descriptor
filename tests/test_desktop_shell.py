@@ -44,7 +44,7 @@ def test_webview_owns_the_whole_client_area():
 
 def test_native_fallback_owns_the_retry_button():
     text = host_source()
-    assert 'retry.Text = "Подключиться снова"; retry.AutoSize = true;' in text
+    assert 'retry.Text = "Попробовать снова"; retry.AutoSize = true;' in text
     assert 'fallback.Controls.Add(status, 0, 0);' in text
     assert 'fallback.Controls.Add(retry, 0, 1);' in text
     assert 'retry.Click += async delegate { await Connect(); };' in text
@@ -52,7 +52,7 @@ def test_native_fallback_owns_the_retry_button():
     assert 'fallback.Visible = true; status.Visible = true;' in text
     assert 'web.Visible = false; fallback.Visible = true; status.Visible = true;' in text
     assert 'retry.Enabled = true;' in text
-    assert 'Логи: ' in text and 'runtime' in text
+    assert 'Журналы: ' in text and 'runtime' in text
 
 
 def test_tray_close_to_tray_and_single_instance_are_preserved():
@@ -68,11 +68,11 @@ def test_tray_close_to_tray_and_single_instance_are_preserved():
 def test_health_monitoring_and_active_job_protection_are_preserved():
     text = host_source()
     assert 'await Health();' in text
-    assert 'Соединение с backend потеряно. ' in text
+    assert 'Связь с Video Descriptor прервалась. ' in text
     assert '"/api/native/stop"' in text
     assert 'HttpStatusCode.Conflict' in text
     assert 'if (response.StatusCode == HttpStatusCode.Conflict) {' in text
-    assert 'Обработка ещё выполняется.' in text
+    assert 'Запись ещё обрабатывается.' in text
 
 
 def test_webview_security_restrictions_are_preserved():

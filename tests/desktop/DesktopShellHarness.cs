@@ -15,7 +15,7 @@ namespace VideoDescriptor {
     static class DesktopShellHarness {
         // Non-ASCII literals stay escaped: the source is read as UTF-8 by any compiler.
         const string Home = "\u0413\u043b\u0430\u0432\u043d\u0430\u044f";
-        const string Retry = "\u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c\u0441\u044f \u0441\u043d\u043e\u0432\u0430";
+        const string Retry = "\u041f\u043e\u043f\u0440\u043e\u0431\u043e\u0432\u0430\u0442\u044c \u0441\u043d\u043e\u0432\u0430";
         const string Open = "\u041e\u0442\u043a\u0440\u044b\u0442\u044c";
         const string Quit = "\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044c \u043f\u0440\u0438\u043b\u043e\u0436\u0435\u043d\u0438\u0435";
 

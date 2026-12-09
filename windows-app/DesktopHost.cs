@@ -39,7 +39,7 @@ namespace VideoDescriptor {
                     File.WriteAllText(Path.Combine(args[0], "runtime", "desktop-smoke-error.txt"), ex.ToString());
                     return 1;
                 }
-                MessageBox.Show(ex.Message, "Video Descriptor - startup error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(ex.Message, "Video Descriptor не запустился", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
         }
@@ -48,6 +48,9 @@ namespace VideoDescriptor {
         readonly TableLayoutPanel fallback = new TableLayoutPanel();
         readonly Label status = new Label();
         readonly Button retry = new Button();
+        // Startup wait is shown as motion, not as a description of internals.
+        readonly ProgressBar spinner = new ProgressBar();
+        bool showingError;
         readonly NotifyIcon tray = new NotifyIcon();
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
         readonly HttpClient http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
@@ -92,18 +95,25 @@ namespace VideoDescriptor {
             http.Timeout = TimeSpan.FromSeconds(2);
             // The web interface owns the whole client area; native controls exist only in the fallback.
             fallback.Dock = DockStyle.Fill; fallback.Visible = false;
-            fallback.ColumnCount = 1; fallback.RowCount = 2;
+            fallback.ColumnCount = 1; fallback.RowCount = 3;
+            fallback.BackColor = Color.FromArgb(245, 246, 246);
             fallback.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             fallback.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             fallback.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            fallback.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             status.Dock = DockStyle.Fill; status.TextAlign = ContentAlignment.MiddleCenter;
             status.Font = new Font("Segoe UI", 11);
+            status.ForeColor = Color.FromArgb(31, 37, 35);
             status.Text = "Запуск Video Descriptor…";
-            retry.Text = "Подключиться снова"; retry.AutoSize = true;
+            retry.Text = "Попробовать снова"; retry.AutoSize = true;
             retry.Anchor = AnchorStyles.None; retry.Margin = new Padding(0, 12, 0, 12);
             retry.Click += async delegate { await Connect(); };
             fallback.Controls.Add(status, 0, 0);
             fallback.Controls.Add(retry, 0, 1);
+            spinner.Style = ProgressBarStyle.Marquee; spinner.MarqueeAnimationSpeed = 30;
+            spinner.Width = 240; spinner.Height = 6; spinner.Anchor = AnchorStyles.None;
+            spinner.Margin = new Padding(0, 0, 0, 48); spinner.Visible = false;
+            fallback.Controls.Add(spinner, 0, 2);
             web.Dock = DockStyle.Fill; web.Visible = false;
             Controls.Add(web); Controls.Add(fallback);
             tray.Icon = Icon; tray.Text = "Video Descriptor"; tray.Visible = true;
@@ -124,7 +134,7 @@ namespace VideoDescriptor {
                 try { await Health(); }
                 catch (Exception ex) {
                     if (!busy && Object.ReferenceEquals(session, checkedSession))
-                        ShowError("Соединение с backend потеряно. " + ex.Message);
+                        ShowError("Связь с Video Descriptor прервалась. Нажмите «Попробовать снова».\n" + ex.Message);
                 }
                 finally { monitoring = false; }
             };
@@ -147,9 +157,10 @@ namespace VideoDescriptor {
         void ShowError(string text) {
             web.Visible = false;
             status.Text = text +
-                "\n\nЛоги: " + Path.Combine(directory, "runtime", "logs") +
-                "\nЗакрытие окна оставляет приложение в трее.";
+                "\n\nЖурналы: " + Path.Combine(directory, "runtime", "logs") +
+                "\nЕсли закрыть окно, приложение останется в трее.";
             fallback.Visible = true; status.Visible = true;
+            showingError = true; spinner.Visible = false; retry.Visible = true;
             retry.Enabled = true;
         }
         public static bool Allowed(string address, string origin) {
@@ -167,13 +178,14 @@ namespace VideoDescriptor {
                 if (!info.ContainsKey(key) || !Object.Equals(info[key], expected[key]))
                     throw new Exception("На порту другой экземпляр приложения.");
             if ((string)info["app"] != "video-descriptor-windows" || Convert.ToInt32(info["desktop_protocol"]) != 1)
-                throw new Exception("Неизвестный backend.");
+                throw new Exception("На этом порту отвечает другое приложение.");
         }
         async Task Connect() {
             if (busy) return;
             busy = true; retry.Enabled = false;
             web.Visible = false; fallback.Visible = true; status.Visible = true;
-            status.Text = "Подключение к локальному backend…";
+            status.Text = "Запускаем Video Descriptor…";
+            showingError = false; retry.Visible = false; spinner.Visible = true;
             try {
                 string output = await Task.Run(() => {
                     var start = new ProcessStartInfo(python, "-X utf8 \"" + Path.Combine(directory, "desktop.py") + "\"");
@@ -206,7 +218,7 @@ namespace VideoDescriptor {
                     core.Settings.AreBrowserAcceleratorKeysEnabled = false;
                     core.Settings.AreDefaultContextMenusEnabled = false;
                     core.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs e) { e.State = CoreWebView2PermissionState.Deny; };
-                    core.ProcessFailed += delegate { ShowError("Процесс WebView2 завершился. Закройте приложение через трей и откройте снова. Backend продолжает работу."); };
+                    core.ProcessFailed += delegate { ShowError("Окно приложения перестало отвечать. Закройте Video Descriptor через значок в трее и откройте снова — начатая обработка продолжится."); };
                     core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { e.Cancel = !Allowed(e.Uri, (string)session["url"]); };
                     core.FrameNavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { e.Cancel = !Allowed(e.Uri, (string)session["url"]); };
                     core.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) {
@@ -219,7 +231,7 @@ namespace VideoDescriptor {
                             e.Response = env.CreateWebResourceResponse(new MemoryStream(), 403, "Blocked", "Content-Type: text/plain");
                     };
                     core.NavigationCompleted += async delegate(object s, CoreWebView2NavigationCompletedEventArgs e) {
-                        if (!e.IsSuccess) { ShowError("Не удалось загрузить интерфейс: " + e.WebErrorStatus); return; }
+                        if (!e.IsSuccess) { ShowError("Не удалось открыть окно приложения (" + e.WebErrorStatus + ")."); return; }
                         if (smoke && !smokeRunning) {
                             smokeRunning = true;
                             try {
@@ -253,7 +265,7 @@ namespace VideoDescriptor {
                                 shutdown.Content = new ByteArrayContent(new byte[0]);
                                 (await http.SendAsync(shutdown)).EnsureSuccessStatusCode();
                                 await Task.Delay(6000);
-                                if (!status.Visible || !status.Text.Contains("backend"))
+                                if (!status.Visible || !showingError)
                                     throw new Exception("Backend loss did not show an error screen");
                                 if (!retry.Visible || !retry.Enabled)
                                     throw new Exception("Error screen did not offer a native retry");
@@ -270,7 +282,7 @@ namespace VideoDescriptor {
                 web.Visible = true; status.Visible = false; fallback.Visible = false;
                 web.CoreWebView2.Navigate((string)session["url"]);
             } catch (Exception ex) {
-                ShowError(ex.Message + "\nДля окна требуется установленный Microsoft Edge WebView2 Runtime.");
+                ShowError(ex.Message + "\nДля окна нужен Microsoft Edge WebView2 Runtime.");
                 if (smoke) { failure = ex.ToString(); quitting = true; Close(); }
             } finally { busy = false; retry.Enabled = true; }
         }
@@ -285,7 +297,7 @@ namespace VideoDescriptor {
                     request.Content = new ByteArrayContent(new byte[0]);
                     var response = await http.SendAsync(request);
                     if (response.StatusCode == HttpStatusCode.Conflict) {
-                        MessageBox.Show("Обработка ещё выполняется. Дождитесь завершения. Окно можно закрыть в трей.", Text);
+                        MessageBox.Show("Запись ещё обрабатывается. Дождитесь окончания — а окно можно пока закрыть, приложение останется в трее.", Text);
                         return;
                     }
                     response.EnsureSuccessStatusCode();
@@ -293,7 +305,7 @@ namespace VideoDescriptor {
                 quitting = true; Close();
             } catch (Exception ex) {
                 // Closing only the shell is always safe: no process termination, even after a crash.
-                if (MessageBox.Show("Backend недоступен: " + ex.Message + "\nЗакрыть только окно и трей? Обработка не будет остановлена.", Text,
+                if (MessageBox.Show("Video Descriptor не отвечает (" + ex.Message + ").\nЗакрыть только окно и значок в трее? Начатая обработка продолжится.", Text,
                     MessageBoxButtons.YesNo) == DialogResult.Yes) { quitting = true; Close(); }
             } finally { busy = false; }
         }
