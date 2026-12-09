@@ -1,5 +1,14 @@
 # История изменений
 
+10.12.2026: smoke-проверка native host (`SetupSmokeCheck` в `DesktopHost.cs`) берёт
+маршрут `setup-open` из `data-href` кнопки или `href` ссылки. Сборка
+`v0.9.9-build.0023` не прошла Full Acceptance: проверка искала `href`, которого у
+кнопки больше нет; релиз не публиковался. Браузерные проверки меню
+(`desktop_design_checks.py`, `verify-updates-ui.py`, `verify_workspace_ui.py`) ищут
+пункты по `data-desktop-command`/`data-href`. Проверено: предикат в headless Edge
+на фикстуре (без исправления — `setup-open route`, с исправлением — пусто),
+`tests/test_desktop_smoke_contract.py`, `scripts/check-fast.py`.
+
 10.12.2026: спокойный стиль интерфейса (Windows 0.9.9). Значения токенов собраны в
 `design-system/themes/bootstrap.scss`: нейтральная палитра с акцентом `#2f6b58`,
 шрифт Segoe UI Variable, шкалы 12–24 px и 4–48 px, тени меню и диалога, ширины

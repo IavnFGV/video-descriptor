@@ -126,13 +126,13 @@ def main():
                 assert len(health_calls) == before + 1
                 c.evaluate(shell)
                 assert c.evaluate('document.querySelectorAll(".desktop-menu-bar").length===1 && document.querySelectorAll("#stop").length===1')
-                assert c.evaluate('''[...document.querySelectorAll('#desktop-file-menu a')].map(a=>a.getAttribute('href')).join('|')==='/#new|/#records' ''')
-                assert c.evaluate('document.querySelector("#setup-open").getAttribute("href")==="/#settings"')
+                assert c.evaluate('''[...document.querySelectorAll('#desktop-file-menu [data-desktop-command]')].map(e=>(e.dataset.href||e.getAttribute('href'))).join('|')==='/#new|/#records' ''')
+                assert c.evaluate('document.querySelector("#setup-open").dataset.href==="/#settings"')
             c.call('Emulation.setDeviceMetricsOverride', width=1440, height=900, deviceScaleFactor=1, mobile=False)
             c.evaluate('window.notesEditorDirty=()=>true;document.querySelector("#desktop-file-menu").open=true')
-            c.click('#desktop-file-menu a')
+            c.click('#desktop-file-menu [data-desktop-command]')
             wait_for(lambda: c.evaluate('document.querySelector(".desktop-command-status").textContent.includes("правки")'))
-            assert c.evaluate('location.pathname==="/help/lmstudio" && document.querySelector("#desktop-file-menu").open && document.activeElement===document.querySelector("#desktop-file-menu a")')
+            assert c.evaluate('location.pathname==="/help/lmstudio" && document.querySelector("#desktop-file-menu").open && document.activeElement===document.querySelector("#desktop-file-menu [data-desktop-command]")')
             before = len(calls)
             c.click('#stop')
             assert len(calls) == before  # Dirty guard must precede the mutation.
@@ -153,7 +153,7 @@ def main():
             c.call('Page.navigate', url=base + '/create?job=old')
             wait_for(lambda: c.evaluate('!!window.desktopShellEnvironment && desktopShellEnvironment.read().then(v=>v.kind==="web")'))
             assert c.evaluate('''!document.querySelector('#stop') && !document.querySelector('#updates-check') &&
-              [...document.querySelectorAll('#desktop-file-menu a')].map(a=>a.getAttribute('href')).join('|')==='/create|/output/' ''')
+              [...document.querySelectorAll('#desktop-file-menu [data-desktop-command]')].map(e=>(e.dataset.href||e.getAttribute('href'))).join('|')==='/create|/output/' ''')
             print('PASS: shared-page commands, canonical routes, one health read, repeated initialization/retry, dirty focus and guarded stop refusal; isolated HTTP only')
         finally:
             for process in reversed(browser.children(recursive=True)):

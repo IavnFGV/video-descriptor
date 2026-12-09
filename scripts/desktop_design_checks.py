@@ -97,11 +97,11 @@ def run(c, wait_for, root, base, before=False):
         c.call('Input.insertText',text='Unsaved desktop design review. ')
         assert c.evaluate('reviewFrame.contentWindow.notesEditorDirty()')
         c.evaluate('document.querySelector("#desktop-file-menu").open=true')
-        c.click('#desktop-file-menu a')
+        c.click('#desktop-file-menu [data-desktop-command]')
         assert c.evaluate('location.pathname==="/create" && reviewFrame.contentDocument===reviewDoc && reviewFrame.contentWindow.notesEditorDirty()')
         assert 'Сохраните' in c.visible_text('#recording-status')
         c.evaluate('document.querySelector("#desktop-tools-menu").open=true')
-        c.click('#desktop-tools-menu a')
+        c.click('#desktop-tools-menu [data-desktop-command]')
         assert c.evaluate('location.pathname==="/create" && reviewFrame.contentDocument===reviewDoc && reviewFrame.contentWindow.notesEditorDirty()')
         c.evaluate('reviewDoc.querySelector(".CodeMirror textarea").focus()')
         c.call('Input.dispatchKeyEvent',type='keyDown',key='z',code='KeyZ',windowsVirtualKeyCode=90,modifiers=2)
@@ -131,7 +131,7 @@ def run(c, wait_for, root, base, before=False):
         if not before:
             assert c.evaluate('document.querySelectorAll(".desktop-menu-bar > details").length===4')
             assert c.evaluate('!!document.querySelector(".desktop-menu-bar #workspace-view-menu [data-panel=video]")')
-            assert c.evaluate('document.querySelectorAll("#desktop-tools-menu a").length===2')
+            assert c.evaluate('document.querySelectorAll("#desktop-tools-menu [data-desktop-command]").length===2')
             assert c.evaluate('![...document.querySelectorAll(".sidebar,.vd-global-nav,.sidebar-toggle")].some(e=>e.checkVisibility())')
             if screen == 'records':
                 check_menu_keyboard(['desktop-file-menu', 'desktop-tools-menu', 'desktop-help-menu'])
@@ -164,7 +164,7 @@ def run(c, wait_for, root, base, before=False):
     if not before:
         c.evaluate('document.querySelector("#desktop-tools-menu").open=true')
         assert c.evaluate('!document.querySelector("#open-connections").checkVisibility()')
-        c.click('#desktop-tools-menu a')
+        c.click('#desktop-tools-menu [data-desktop-command]')
         wait_for(lambda:c.evaluate('location.pathname==="/" && location.hash==="#settings" && !!document.querySelector("#local-provider")'))
         assert c.evaluate('[...document.querySelector("#local-provider").options].some(e=>e.value==="ollama")')
         assert c.evaluate('[...document.querySelector("#local-provider").options].some(e=>e.value==="lmstudio")')

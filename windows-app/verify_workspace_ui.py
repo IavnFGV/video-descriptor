@@ -225,10 +225,10 @@ def run(args, report):
     cdp.fill('#source-title', 'Несохранённое название / Незбережена назва')
     assert cdp.evaluate('new URLSearchParams(location.search).get("acceptance")') == 'preserved'
     cdp.click('#desktop-tools-menu > summary')
-    cdp.click('#desktop-tools-menu a[href*="#settings"]')
+    cdp.click('#desktop-tools-menu [data-href*="#settings"]')
     wait_for(lambda: cdp.evaluate('!!document.querySelector("#records-open")'))
     # Records now always opens the library. Return to this recording through history.
-    wait_for(lambda: cdp.evaluate('document.querySelector("#records-open").getAttribute("href")') == '/#records')
+    wait_for(lambda: cdp.evaluate('document.querySelector("#records-open").dataset.href') == '/#records')
     cdp.evaluate('history.back()')
     wait_for(lambda: cdp.evaluate('!!document.querySelector("#source-title")'))
     wait_for(lambda: cdp.evaluate('document.querySelector("#source-title").value') == 'Несохранённое название / Незбережена назва')

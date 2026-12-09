@@ -18,6 +18,8 @@ import pytest
     ("elements['setup-open'].href = '/?job=stale#settings'", ['setup-open route']),
     ("delete elements['setup-open']", ['setup-open route']),
     ("delete elements['setup-open'].dataset.desktopCommand", ['setup-open route']),
+    ("elements['setup-open'].href = ''; elements['setup-open'].dataset.href = '/#settings'", []),
+    ("elements['setup-open'].href = ''; elements['setup-open'].dataset.href = '/#records'", ['setup-open route']),
 ])
 def test_native_smoke_checks_shell_route_and_actual_setup_handlers(mutation, expected):
     source = (Path(__file__).resolve().parents[1] / 'windows-app/DesktopHost.cs').read_text(encoding='utf-8')

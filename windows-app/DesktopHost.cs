@@ -70,7 +70,9 @@ namespace VideoDescriptor {
                 if (typeof document.getElementById(id)?.[handler] !== 'function') missing.push(id + '.' + handler);
             }
             const link = document.getElementById('setup-open');
-            const target = link?.getAttribute('href') ? new URL(link.getAttribute('href'), location.href) : null;
+            // In-app destinations are buttons with data-href; an anchor keeps href.
+            const route = link?.dataset?.href || link?.getAttribute?.('href');
+            const target = route ? new URL(route, location.href) : null;
             if (link?.dataset.desktopCommand !== 'settings' || !target || target.origin !== location.origin ||
                 target.pathname !== '/' || target.search || target.hash !== '#settings') missing.push('setup-open route');
             return missing;
