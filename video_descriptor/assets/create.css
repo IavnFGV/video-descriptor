@@ -364,6 +364,16 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
   html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-recording #stage-speech{grid-row:2}
 }
 
+/* Calm recording header: a finished recording needs no second «done» status. */
+.recording-workspace:not(.has-recording) #workspace-tabs{display:none}
+.recording-workspace.has-recording:not(.recording-busy) #run-state[data-tone=success],
+.recording-workspace.has-recording:not(.recording-busy) .progress-line{display:none}
+.recording-workspace:not(.recording-busy) #video-clock{display:none}
+/* One empty state per material: the live notes card appears once notes exist. */
+.recording-workspace #notes-card:has(#notes-feed>.empty:only-child){display:none}
+.transcript-export-tools .export-label{color:var(--vd-muted);font-size:var(--vd-label)}
+.recording-workspace .subtitle-tools a.vd-button[download]{min-height:var(--vd-compact-height);padding:0 var(--vd-space-3);border:1px solid var(--vd-border-strong);text-decoration:none}
+
 /* Source: design-system/desktop.css */
 /* Cohesive desktop architecture: command chrome, navigation, document, content. */
 .desktop-header{display:flex;align-items:center;gap:var(--vd-group-gap);height:var(--vd-menu-height);box-sizing:border-box;padding:0 var(--vd-page-padding);background:var(--vd-surface);border-bottom:1px solid var(--vd-border);position:fixed;inset:0 0 auto;z-index:var(--vd-layer-sticky)}
@@ -2110,6 +2120,7 @@ button, input, select, textarea {
   line-height: 1.2;
   white-space: nowrap;
   transition: color var(--vd-motion), background-color var(--vd-motion), border-color var(--vd-motion);
+  --bs-btn-font-size: var(--vd-body);
   --bs-btn-color: var(--vd-text);
   --bs-btn-bg: var(--vd-surface);
   --bs-btn-border-color: var(--vd-border-strong);
@@ -2159,6 +2170,7 @@ button, input, select, textarea {
 }
 
 .vd-button--compact {
+  --bs-btn-font-size: var(--vd-label);
   min-height: var(--vd-compact-height);
   padding-inline: var(--vd-space-3);
   font-size: var(--vd-label);
@@ -2217,7 +2229,16 @@ button, input, select, textarea {
   box-shadow: none;
 }
 
+:is(.vd-input, .vd-textarea, .vd-select) {
+  font-size: var(--vd-body);
+}
+
+.vd-select--compact {
+  font-size: var(--vd-label);
+}
+
 .vd-tabs {
+  --bs-nav-link-font-size: var(--vd-body);
   gap: var(--vd-space-1);
   border-bottom: 1px solid var(--vd-border);
 }

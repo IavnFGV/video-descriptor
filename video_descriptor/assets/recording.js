@@ -377,7 +377,7 @@
     $('delete-notes').textContent='Удалить';
     $('delete-notes').setAttribute('aria-label',activeReportKind==='article'?'Удалить выбранную версию статьи':'Удалить выбранную версию конспекта');
     $('report-editor').title=activeReportKind==='article'?'Чтение и редактирование статьи':'Чтение и редактирование конспекта';
-    $('recording-notes-origin').textContent=own?(activeReportKind==='article'?'Открыта статья':'Открыт конспект')+' · '+when(own.created):requestedReport?'Указанный вариант материала недоступен или относится к другому типу.':(activeReportKind==='article'?'Статья ещё не создана.':'Конспект ещё не создан.')+' Создайте материал по выбранной расшифровке.';
+    $('recording-notes-origin').textContent=own?(activeReportKind==='article'?'Открыта статья':'Открыт конспект')+' · '+when(own.created):requestedReport?'Указанный вариант материала недоступен или относится к другому типу.':(activeReportKind==='article'?'Статья ещё не создана. Выберите «Создать новую статью…» в списке выше.':'Конспект ещё не создан. Выберите «Создать новый конспект…» в списке выше.');
     const empty=$('notes-feed').querySelector('.empty');if(empty)empty.textContent=activeReportKind==='article'?'Статья ещё не создана. Выберите «Создать новую статью…» в списке выше.':'Конспект ещё не создан. Выберите «Создать новый конспект…» в списке выше.';
     $('recording-stop').hidden=!window.recordingUI.native||!(data.active_job||['queued','running'].includes(job?.status));
     for(const id of ['recording-diarize','recording-translate'])$(id).disabled=actionPending||!snapshot?.has_ready_transcript||Boolean(data.active_job)||['queued','running'].includes(job?.status);

@@ -406,7 +406,7 @@
           if(!text){message.textContent='В выбранной версии пока нет текста.';return;}
           try{await navigator.clipboard.writeText(text);message.textContent='Расшифровка скопирована.';}
           catch(_error){message.textContent='Буфер обмена недоступен. Выделите текст или скачайте TXT.';}
-        });copy.id='desktop-copy-transcript';copy.className='vd-button vd-button--quiet';exports.append(message);
+        });copy.id='desktop-copy-transcript';copy.className='vd-button vd-button--compact';exports.append(message);
       }
       // Size the existing scroller, never replace its contents or reset scroll position.
       const fit=()=>{

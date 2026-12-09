@@ -18,3 +18,6 @@ section[role=alert]{border-color:var(--vd-warning);background:var(--vd-warning-b
 /* Translation UI is retired; stored subtitle artifacts remain compatible. */
 #subtitle-mode,.subtitle-ru{display:none!important}
 body[data-subtitles] .subtitle-original{display:block!important}
+/* Editor actions: one compact row; export keeps the shared label style. */
+.notes-actions{row-gap:var(--vd-space-2)}
+.notes-actions .export-label{margin-inline-start:auto;color:var(--vd-muted);font-size:var(--vd-label)}

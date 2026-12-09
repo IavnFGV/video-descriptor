@@ -249,3 +249,13 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
   html[data-workspace-tab=all] .recording-workspace.has-recording #stage-speech{grid-row:3}
   html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-recording #stage-speech{grid-row:2}
 }
+
+/* Calm recording header: a finished recording needs no second «done» status. */
+.recording-workspace:not(.has-recording) #workspace-tabs{display:none}
+.recording-workspace.has-recording:not(.recording-busy) #run-state[data-tone=success],
+.recording-workspace.has-recording:not(.recording-busy) .progress-line{display:none}
+.recording-workspace:not(.recording-busy) #video-clock{display:none}
+/* One empty state per material: the live notes card appears once notes exist. */
+.recording-workspace #notes-card:has(#notes-feed>.empty:only-child){display:none}
+.transcript-export-tools .export-label{color:var(--vd-muted);font-size:var(--vd-label)}
+.recording-workspace .subtitle-tools a.vd-button[download]{min-height:var(--vd-compact-height);padding:0 var(--vd-space-3);border:1px solid var(--vd-border-strong);text-decoration:none}

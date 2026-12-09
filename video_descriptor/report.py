@@ -298,7 +298,7 @@ def render(folder: Path, video: Path, sources: list[Source], notes: list[Note],
     page += '<button data-notes-view="model">Оригинальный ответ модели</button></div>'
     page += '<div class="notes-actions"><button class="vd-button vd-button--primary vd-button--compact" id="save-notes" disabled>Сохранить</button>'
     page += '<button class="vd-button vd-button--quiet vd-button--compact" id="add-section">+ Раздел в этом месте</button>'
-    page += '<span>Экспорт:</span><button class="vd-button vd-button--quiet vd-button--compact" id="download-notes">Markdown</button><button class="vd-button vd-button--quiet vd-button--compact" id="download-html">HTML</button>'
+    page += '<span class="export-label">Экспорт:</span><button class="vd-button vd-button--compact" id="download-notes">Markdown</button><button class="vd-button vd-button--compact" id="download-html">HTML</button>'
     page += '<button class="vd-button vd-button--quiet vd-button--compact" id="download-draft" hidden>Скачать старый черновик</button></div>'
     page += '<p id="editor-status" role="status">Открываем конспект…</p>'
     page += '<details id="outline-group" class="notes-fold"><summary>Оглавление</summary>'

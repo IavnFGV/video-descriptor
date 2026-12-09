@@ -93,6 +93,8 @@
     line-height: 1.2;
     white-space: nowrap;
     transition: color var(--vd-motion), background-color var(--vd-motion), border-color var(--vd-motion);
+    // Bootstrap emits rem sizes; documents differ in root size, tokens do not.
+    --bs-btn-font-size: var(--vd-body);
     --bs-btn-color: var(--vd-text);
     --bs-btn-bg: var(--vd-surface);
     --bs-btn-border-color: var(--vd-border-strong);
@@ -138,6 +140,7 @@
     --bs-btn-active-border-color: var(--vd-danger);
   }
   .vd-button--compact {
+    --bs-btn-font-size: var(--vd-label);
     min-height: var(--vd-compact-height);
     padding-inline: var(--vd-space-3);
     font-size: var(--vd-label);
@@ -168,10 +171,13 @@
   .vd-range { @extend .form-range; }
   :is(.vd-input, .vd-textarea, .vd-select)[aria-invalid=true] { border-color: var(--vd-danger); }
   :is(.vd-input, .vd-textarea, .vd-select):focus { border-color: var(--vd-accent); box-shadow: none; }
+  :is(.vd-input, .vd-textarea, .vd-select) { font-size: var(--vd-body); }
+  .vd-select--compact { font-size: var(--vd-label); }
 
   // Tabs: quiet underline. The selected tab is marked by weight and an accent rule.
   .vd-tabs {
     @extend .nav;
+    --bs-nav-link-font-size: var(--vd-body);
     gap: var(--vd-space-1);
     border-bottom: 1px solid var(--vd-border);
   }

@@ -132,6 +132,9 @@ section[role=alert]{border-color:var(--vd-warning);background:var(--vd-warning-b
 /* Translation UI is retired; stored subtitle artifacts remain compatible. */
 #subtitle-mode,.subtitle-ru{display:none!important}
 body[data-subtitles] .subtitle-original{display:block!important}
+/* Editor actions: one compact row; export keeps the shared label style. */
+.notes-actions{row-gap:var(--vd-space-2)}
+.notes-actions .export-label{margin-inline-start:auto;color:var(--vd-muted);font-size:var(--vd-label)}
 
 /* Source: design-system/desktop.css */
 /* Cohesive desktop architecture: command chrome, navigation, document, content. */
@@ -1879,6 +1882,7 @@ button, input, select, textarea {
   line-height: 1.2;
   white-space: nowrap;
   transition: color var(--vd-motion), background-color var(--vd-motion), border-color var(--vd-motion);
+  --bs-btn-font-size: var(--vd-body);
   --bs-btn-color: var(--vd-text);
   --bs-btn-bg: var(--vd-surface);
   --bs-btn-border-color: var(--vd-border-strong);
@@ -1928,6 +1932,7 @@ button, input, select, textarea {
 }
 
 .vd-button--compact {
+  --bs-btn-font-size: var(--vd-label);
   min-height: var(--vd-compact-height);
   padding-inline: var(--vd-space-3);
   font-size: var(--vd-label);
@@ -1986,7 +1991,16 @@ button, input, select, textarea {
   box-shadow: none;
 }
 
+:is(.vd-input, .vd-textarea, .vd-select) {
+  font-size: var(--vd-body);
+}
+
+.vd-select--compact {
+  font-size: var(--vd-label);
+}
+
 .vd-tabs {
+  --bs-nav-link-font-size: var(--vd-body);
   gap: var(--vd-space-1);
   border-bottom: 1px solid var(--vd-border);
 }
