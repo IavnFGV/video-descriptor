@@ -1,5 +1,20 @@
 # Сохранение поведения и контрактов
 
+10.12.2026, спокойный стиль интерфейса:
+`/api/jobs` дополняет запись полем `duration` (секунды) из `processed_duration`
+манифеста `output/<folder>/manifest.json`, только при безопасном имени папки и
+положительном числе; файлы не меняются. Внутренняя навигация переведена на кнопки:
+`records-open`, `setup-open`, `diagnostics-open`, `new-record-open`, строки `#jobs .job`,
+`system-summary` и перекрёстные ссылки получили `<button>` с `data-route` (hash главного
+окна) или `data-href` (маршруты оболочки); IDs, `data-desktop-command`,
+`data-desktop-navigation`, `aria-current` и dirty guards сохранены. Загрузки, отчёт и
+внешние страницы остаются `<a>`. Вкладки настроек — вертикальный tablist
+(`aria-orientation=vertical`, стрелки во всех направлениях, Home/End).
+`#bootstrap-notice` получает `data-state` checking/ready/attention и виден только
+при attention. Экспорт конспекта использует прежние `download-notes`/`download-html`.
+Native host: стартовый экран показывает индикатор хода вместо текста о backend;
+smoke-проверка различает экран ошибки флагом, а не текстом метки.
+
 15.11.2026: меню «Вид» содержит только video/speakers, side/stacked и сброс.
 Checkboxes расшифровки, конспекта и статьи удалены: все пять вкладок доступны
 независимо от старых flags. Без явной цели открывается расшифровка; явные
