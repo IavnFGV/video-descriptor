@@ -1,0 +1,193 @@
+"""Fixture screenshots of every desktop screen for visual review.
+
+python scripts/ui-screenshots.py OUTPUT_DIR [--widths 1000 1600]
+
+Starts the shared server over a temporary workspace with synthetic recordings and
+native fixtures, opens headless Edge and saves full-page PNGs of the library, new
+record, each settings section, diagnostics, the catalogue and each tab of an open
+recording. Writes report.json with horizontal overflow and page errors per shot.
+No services, models, user records or network are used; the workspace is deleted.
+"""
+import argparse
+import json
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT / 'windows-app/sandbox'))
+from acceptance_ui import CDP, read_http, wait_for
+from desktop_design_checks import native_fixture
+
+from video_descriptor import construction, live, serve
+from video_descriptor.jobs import write_json
+from video_descriptor.models import Source
+from video_descriptor.report import render
+
+EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+PAGE_SCRIPT = """window.uiErrors=[];addEventListener('error',e=>uiErrors.push(String(e.message)));
+addEventListener('unhandledrejection',e=>uiErrors.push('rejection: '+(e.reason&&e.reason.message||e.reason)));
+Object.defineProperties(HTMLMediaElement.prototype,{readyState:{get:()=>2},duration:{get:()=>2400}});
+HTMLMediaElement.prototype.load=function(){};"""
+TEXT = ['Сегодня обсудим план запуска и сроки.', 'Начнём с того, что уже готово к релизу.',
+        'Остались вопросы по дизайну настроек.', 'Предлагаю закончить черновик к пятнице.']
+
+
+def build_workspace(root):
+    video = root / 'data/meeting.mp4'
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b'fixture')
+    rows = [{'id': f's{i}', 'start': i * 30, 'end': i * 30 + 28, 'text': TEXT[i % len(TEXT)],
+             'speaker': 'speaker_1' if i % 3 else 'speaker_2'} for i in range(40)]
+
+    def recording(name, kind, video):
+        folder = root / 'output' / name
+        folder.mkdir(parents=True)
+        write_json(folder / 'manifest.json', {'video': str(video), 'processed_duration': 1968})
+        write_json(folder / 'speech.json', {'folder': name, 'status': 'done', 'engine': 'whisper-local',
+                                            'segments': rows, 'speaker_names': {'speaker_1': 'Анна', 'speaker_2': 'Олег'},
+                                            'unresolved': []})
+        write_json(folder / 'transcript.json', rows)
+        write_json(folder / 'translations.json', {})
+        write_json(folder / 'frames.json', [])
+        if kind:
+            write_json(folder / 'construction-settings.json',
+                       construction.validate({'model': 'qwen3.5:9b', 'result_kind': kind}))
+            write_json(folder / 'notes.json', {'notes': [], 'sections': []})
+            render(folder, video, [Source(**{k: v for k, v in row.items() if k != 'speaker'}) for row in rows], [])
+            (folder / 'notes.user.md').write_text(
+                '## [00:00:00] План запуска\n\nСроки и готовность.\n\n## [00:02:00] Настройки\n\nЧерновик к пятнице.\n',
+                encoding='utf-8')
+
+    now = time.time()
+    jobs = [('a' * 32, 'Планёрка команды', 'notes-a', 'done', 'postprocess', 'notes', now - 3600),
+            ('b' * 32, 'Интервью с заказчиком', 'original', 'done', 'audio', 'speech', now - 86400 * 2),
+            ('c' * 32, 'Созвон по дизайну', 'article-a', 'done', 'postprocess', 'article', now - 86400 * 5),
+            ('d' * 32, 'Лекция про релизы', 'original', 'running', 'audio', 'speech', now - 600),
+            ('e' * 32, 'Демо для партнёров', 'original', 'error', 'audio', 'speech', now - 86400 * 9),
+            ('f' * 32, 'Ретро за ноябрь', 'original', 'queued', 'audio', 'speech', now - 60)]
+    for ident, title, folder, status, mode, task, created in jobs:
+        folder = f'{folder}-{ident[0]}'
+        video = root / f'data/{title}.mp4'
+        video.write_bytes(b'fixture')
+        recording(folder, {'notes': 'notes', 'article': 'article'}.get(task, '') if status == 'done' else '', video)
+        job_folder = root / 'output/jobs' / ident
+        job_folder.mkdir(parents=True)
+        write_json(job_folder / 'job.json', {
+            'id': ident, 'video': str(video), 'filename': video.name, 'title': title, 'folder': folder,
+            'status': status, 'mode': mode, 'task': task, 'created': created,
+            'finished': created + 900 if status == 'done' else None,
+            'error': 'Распознавание остановилось на 12:40.' if status == 'error' else None})
+    return 'a' * 32
+
+
+def start_server(root):
+    live.active_video = lambda _: False
+    serve.start_worker = lambda *_: None
+
+    class Handler(serve.RangeRequestHandler):
+        def do_GET(self):
+            path = urlsplit(self.path).path
+            fixture = native_fixture(path)
+            if fixture is not None:
+                return self.json_response(200, fixture)
+            name = {'/': 'index.html', '/native.js': 'app.js', '/native.css': 'app.css', '/updates.js': 'updates.js'}.get(path)
+            if name:
+                body = (ROOT / 'windows-app/ui' / name).read_bytes()
+                kind = {'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css'}[name.rsplit('.', 1)[1]]
+                self.send_response(200)
+                self.send_header('Content-Type', kind + '; charset=utf-8')
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            return super().do_GET()
+
+        def do_POST(self):
+            # Screens are only looked at; mutations are refused without touching files.
+            return self.json_response(409, {'error': 'Скриншоты: изменения отключены'})
+
+        def log_message(self, format, *args):
+            pass
+
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(root)))
+    server.handle_error = lambda *_: None  # the browser aborts media requests on navigation
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--widths', type=int, nargs='+', default=[1000, 1600])
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    report = {}
+    with tempfile.TemporaryDirectory(prefix='vd-shots-', ignore_cleanup_errors=True) as temporary:
+        root = Path(temporary)
+        job = build_workspace(root / 'ws')
+        server = start_server(root / 'ws')
+        base = f'http://127.0.0.1:{server.server_port}'
+        with socket.socket() as probe:
+            probe.bind(('127.0.0.1', 0))
+            debug = probe.getsockname()[1]
+        child = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
+                                  f'--user-data-dir={root / "edge"}', f'--remote-debugging-port={debug}', 'about:blank'],
+                                 creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            tabs = wait_for(lambda: json.loads(read_http(f'http://127.0.0.1:{debug}/json/list')), timeout=30)
+            c = CDP(next(t for t in tabs if t.get('type') == 'page')['webSocketDebuggerUrl'])
+            c.call('Page.enable')
+            c.call('Page.addScriptToEvaluateOnNewDocument', source=PAGE_SCRIPT)
+            pages = [('records', '/#records', None), ('new', '/#new', None),
+                     ('settings', '/#settings', '#desktop-settings-index [role=tab]'),
+                     ('diagnostics', '/#diagnostics', None), ('create', '/create', None),
+                     ('catalogue', '/output/', None),
+                     ('workspace', f'/create?job={job}', '#workspace-tabs [role=tab]')]
+            for width in args.widths:
+                for name, path, tab_selector in pages:
+                    metrics(c, width, 900)
+                    c.call('Page.navigate', url=base + path)
+                    time.sleep(2.5)
+                    shot(c, args.output, f'{name}-{width}', report, width)
+                    count = c.evaluate(f'document.querySelectorAll({json.dumps(tab_selector)}).length') if tab_selector else 0
+                    for index in range(count or 0):
+                        label = c.evaluate(f'''(()=>{{const t=document.querySelectorAll({json.dumps(tab_selector)})[{index}];
+                            t.click();return t.textContent.trim()}})()''')
+                        time.sleep(0.8)
+                        shot(c, args.output, f'{name}-{index + 1}-{width}', report, width, label)
+        finally:
+            child.kill()
+            child.wait(10)
+            server.shutdown()
+    (args.output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
+    problems = {name: value for name, value in report.items() if value['overflow'] or value['errors']}
+    sys.stdout.buffer.write((json.dumps({'shots': len(report), 'problems': problems}, ensure_ascii=False, indent=1) + '\n').encode())
+
+
+def metrics(c, width, height):
+    c.call('Emulation.setDeviceMetricsOverride', width=width, height=height, deviceScaleFactor=1, mobile=False)
+
+
+def shot(c, output, name, report, width, label=''):
+    full = c.evaluate('Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight||0)') or 900
+    metrics(c, width, max(900, min(int(full), 3000)))
+    time.sleep(0.3)
+    c.screenshot(output / f'{name}.png')
+    report[name] = {'label': label, 'errors': c.evaluate('window.uiErrors.splice(0)'),
+                    'overflow': c.evaluate('''[...document.querySelectorAll('body *')].filter(e=>e.checkVisibility()
+                        && e.getBoundingClientRect().right>innerWidth+1 && !e.closest('[hidden],dialog:not([open])'))
+                        .slice(0,5).map(e=>e.id||e.className||e.tagName)''')}
+    metrics(c, width, 900)
+
+
+if __name__ == '__main__':
+    main()

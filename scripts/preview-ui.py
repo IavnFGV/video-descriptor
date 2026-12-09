@@ -51,6 +51,9 @@ class Preview(BaseHTTPRequestHandler):
                   '/studio-assets/speech-edit.js': 'video_descriptor/assets/speech-edit.js'}
         if path in assets:
             return self.reply((ROOT / assets[path]).read_bytes(), mime='text/css' if path.endswith('.css') else 'text/javascript')
+        shared = ROOT / 'video_descriptor/assets' / path.removeprefix('/studio-assets/')
+        if path.startswith('/studio-assets/') and shared.is_file() and shared.parent == ROOT / 'video_descriptor/assets':
+            return self.reply(shared.read_bytes(), mime={'.css': 'text/css', '.js': 'text/javascript'}.get(shared.suffix, 'text/plain'))
         if path == '/fixture.wav':
             data = io.BytesIO()
             with wave.open(data, 'wb') as wav:
