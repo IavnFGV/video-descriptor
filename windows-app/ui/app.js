@@ -182,7 +182,8 @@
   async function ollamaStatus() {
     if(localLoaded&&localProvider()==='ollama'&&!localBusy&&!localWorkerTest)await localDiscover();
   }
-  function check(label, ready, suffix) { const row=document.createElement('div');row.className='check';const a=document.createElement('span');a.textContent=label;const b=document.createElement('span');b.className='vd-status';b.dataset.tone=ready?'success':'warning';b.textContent=deviceMessage(suffix||(ready?'Готово':'Не подключено'));row.append(a,b);return row; }
+  // A working component is a plain fact; only what needs attention carries a status chip.
+  function check(label, ready, suffix) { const row=document.createElement('div');row.className='check';const a=document.createElement('span');a.className='check-label-text';a.textContent=label;const b=document.createElement('span');b.className=ready?'check-value':'vd-status';if(!ready)b.dataset.tone='warning';b.textContent=deviceMessage(suffix||(ready?'Готово':'Не подключено'));row.append(a,b);return row; }
   function systemStatus(ready, preparing=false) {
     $('system-dot').className='dot'+(ready&&!preparing?' good':'');
     $('system-status').textContent=preparing?'Готовим распознавание…':ready?'Распознавание готово':'Нужна настройка распознавания';
