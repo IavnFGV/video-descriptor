@@ -16,6 +16,15 @@ driver changes or model installations.
   trace BUILD, accepted artifacts and public gates without publishing.
 - [Prepare release notes](../../.agents/skills/prepare-release-notes/SKILL.md):
   carry forward applicable changes from unpublished Windows builds.
+- [Frontend design](../../.agents/skills/frontend-design/SKILL.md): third-party
+  guidance on visual direction, typography and interface copy for new pages or
+  prototypes. [MASTER](../../design-system/MASTER.md), page overrides and
+  [CONTRACTS](../../design-system/CONTRACTS.md) take precedence for product UI;
+  the skill does not by itself authorize a visual redesign. Copy of
+  `skills/frontend-design` from `anthropics/skills` at commit
+  `c82f95bc9d46711013adb11f692bcd915f559ce0` (04.12.2026), Apache-2.0
+  (`LICENSE.txt` next to it), with one added, marked section that adapts it to a
+  calm desktop utility. To update, take the newer upstream file and re-add that section.
 
 Backend/editor/test changes already have subsystem instructions and a test map.
 
