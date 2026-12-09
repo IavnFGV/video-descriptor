@@ -55,7 +55,7 @@
   --bs-link-color: var(--vd-accent);
   --bs-link-hover-color: var(--vd-accent-hover);
   --bs-link-color-rgb: #{to-rgb($primary)};
-  --bs-link-hover-color-rgb: #{to-rgb($accent-hover)};
+  --bs-link-hover-color-rgb: #{to-rgb($vd-accent-hover)};
   --bs-highlight-color: var(--vd-text);
   --bs-highlight-bg: var(--vd-accent-tint);
   --bs-form-valid-color: var(--vd-success);
@@ -76,27 +76,38 @@
   @import 'bootstrap/scss/badge';
   @import 'bootstrap/scss/alert';
 
-  .vd-button { @extend .btn; min-height: var(--vd-control-height); }
-  .vd-button--primary { @extend .btn-primary; }
-  .vd-button--secondary { @extend .btn-light; }
-  .vd-button--quiet { @extend .btn-link; text-decoration: none; }
-  .vd-button--danger { @extend .btn-outline-danger; }
-  .vd-button--compact { @extend .btn-sm; min-height: var(--vd-compact-height); }
-  .vd-button:not(.vd-button--primary):not(.vd-button--danger) {
+  // Controls inherit the document font; WebView2 otherwise falls back to Arial.
+  button, input, select, textarea { font: inherit; }
+
+  // One button set: primary, secondary (default) and ghost (quiet), plus danger.
+  // Equal height and padding; hover, active, focus and disabled for each.
+  .vd-button {
+    @extend .btn;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--vd-space-2);
+    min-height: var(--vd-control-height);
+    padding: 0 var(--vd-space-4);
+    font-weight: var(--vd-normal);
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: color var(--vd-motion), background-color var(--vd-motion), border-color var(--vd-motion);
     --bs-btn-color: var(--vd-text);
-    --bs-btn-bg: transparent;
-    --bs-btn-border-color: transparent;
+    --bs-btn-bg: var(--vd-surface);
+    --bs-btn-border-color: var(--vd-border-strong);
     --bs-btn-hover-color: var(--vd-text);
     --bs-btn-hover-bg: var(--vd-subtle);
-    --bs-btn-hover-border-color: var(--vd-border);
+    --bs-btn-hover-border-color: var(--vd-control);
     --bs-btn-active-color: var(--vd-text);
-    --bs-btn-active-bg: var(--vd-accent-tint);
-    --bs-btn-active-border-color: var(--vd-border);
+    --bs-btn-active-bg: var(--vd-hover);
+    --bs-btn-active-border-color: var(--vd-control);
     --bs-btn-disabled-color: var(--vd-muted);
     --bs-btn-disabled-bg: var(--vd-subtle);
     --bs-btn-disabled-border-color: var(--vd-border);
   }
   .vd-button--primary {
+    font-weight: var(--vd-medium);
     --bs-btn-color: var(--vd-inverse);
     --bs-btn-bg: var(--vd-accent);
     --bs-btn-border-color: var(--vd-accent);
@@ -106,32 +117,45 @@
     --bs-btn-active-color: var(--vd-inverse);
     --bs-btn-active-bg: var(--vd-accent-pressed);
     --bs-btn-active-border-color: var(--vd-accent-pressed);
-    --bs-btn-disabled-color: var(--vd-muted);
-    --bs-btn-disabled-bg: var(--vd-subtle);
-    --bs-btn-disabled-border-color: var(--vd-border);
+  }
+  .vd-button--quiet, .vd-button--ghost {
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-border-color: transparent;
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: transparent;
+    padding-inline: var(--vd-space-3);
   }
   .vd-button--danger {
     --bs-btn-color: var(--vd-danger);
-    --bs-btn-border-color: var(--vd-danger);
-    --bs-btn-hover-bg: var(--vd-danger);
+    --bs-btn-border-color: var(--vd-border-strong);
+    --bs-btn-hover-color: var(--vd-danger);
+    --bs-btn-hover-bg: var(--vd-danger-bg);
     --bs-btn-hover-border-color: var(--vd-danger);
-    --bs-btn-hover-color: var(--vd-inverse);
+    --bs-btn-active-color: var(--vd-inverse);
     --bs-btn-active-bg: var(--vd-danger);
     --bs-btn-active-border-color: var(--vd-danger);
-    --bs-btn-active-color: var(--vd-inverse);
+  }
+  .vd-button--compact {
+    min-height: var(--vd-compact-height);
+    padding-inline: var(--vd-space-3);
+    font-size: var(--vd-label);
   }
   .vd-button[aria-busy=true] { cursor: progress; }
+  .vd-button > svg { width: 16px; height: 16px; flex: none; }
 
   // Menu commands share geometry regardless of link/button or compact variant.
   .desktop-menu-content > :is(a, button) {
     box-sizing: border-box;
     min-height: var(--vd-compact-height);
-    padding: var(--vd-space-2);
+    padding: var(--vd-space-1) var(--vd-space-3);
     border: 0;
     border-radius: var(--vd-radius-control);
     color: var(--vd-text);
     background: transparent;
     font: inherit;
+    font-weight: var(--vd-normal);
     text-decoration: none;
   }
   .desktop-menu-content > :is(a, button):hover { background: var(--vd-subtle); }
@@ -143,15 +167,33 @@
   .vd-check { @extend .form-check-input; }
   .vd-range { @extend .form-range; }
   :is(.vd-input, .vd-textarea, .vd-select)[aria-invalid=true] { border-color: var(--vd-danger); }
+  :is(.vd-input, .vd-textarea, .vd-select):focus { border-color: var(--vd-accent); box-shadow: none; }
 
-  .vd-tabs { @extend .nav; @extend .nav-tabs; }
-  .vd-tabs > [role=tab] { @extend .nav-link; min-height: var(--vd-space-12); cursor: pointer; }
+  // Tabs: quiet underline. The selected tab is marked by weight and an accent rule.
+  .vd-tabs {
+    @extend .nav;
+    gap: var(--vd-space-1);
+    border-bottom: 1px solid var(--vd-border);
+  }
+  .vd-tabs > [role=tab] {
+    @extend .nav-link;
+    position: relative;
+    min-height: 40px;
+    margin-bottom: -1px;
+    padding: var(--vd-space-2) var(--vd-space-3);
+    border: 0;
+    border-radius: var(--vd-radius-control) var(--vd-radius-control) 0 0;
+    background: transparent;
+    color: var(--vd-muted);
+    cursor: pointer;
+  }
+  .vd-tabs > [role=tab]:hover { color: var(--vd-text); background: var(--vd-subtle); }
   .vd-tabs > [role=tab]:is(:disabled, [aria-disabled=true]) { cursor: default; }
   .vd-tabs > [role=tab][aria-selected=true] {
-    color: var(--bs-nav-tabs-link-active-color);
-    background: var(--bs-nav-tabs-link-active-bg);
-    border-color: var(--bs-nav-tabs-link-active-border-color);
+    color: var(--vd-text);
+    background: transparent;
     font-weight: var(--vd-medium);
+    box-shadow: inset 0 -2px 0 var(--vd-accent);
   }
   .vd-mode-switch { @extend .btn-group; }
   .vd-mode-switch > button { @extend .btn; @extend .btn-sm; @extend .btn-outline-secondary; }
@@ -162,40 +204,41 @@
   }
   .vd-panel { @extend .card; }
   .vd-badge { @extend .badge; color: var(--vd-text); background: var(--vd-subtle); }
+  // Status chips speak only for states; neutral facts are plain text.
   .vd-status {
-    @extend .alert;
-    --bs-alert-color: var(--vd-muted);
-    --bs-alert-bg: var(--vd-subtle);
-    --bs-alert-border-color: var(--vd-border);
-    --bs-alert-padding-x: var(--vd-space-2);
-    --bs-alert-padding-y: var(--vd-space-1);
-    --bs-alert-margin-bottom: 0;
     display: inline-flex;
     align-items: center;
-    gap: var(--vd-space-2);
+    gap: var(--vd-space-1);
+    max-width: 100%;
+    padding: 2px var(--vd-space-2);
+    border: 0;
+    border-radius: var(--vd-radius-pill);
+    color: var(--vd-muted);
+    background: var(--vd-subtle);
     font-size: var(--vd-caption);
     font-weight: var(--vd-medium);
+    line-height: 1.5;
   }
   @each $kind in (success, info, warning, danger) {
     .vd-status--#{$kind}, .vd-status[data-tone=#{$kind}] {
-      --bs-alert-color: var(--vd-#{$kind});
-      --bs-alert-bg: var(--vd-#{$kind}-bg);
-      --bs-alert-border-color: var(--vd-#{$kind});
+      color: var(--vd-#{$kind});
+      background: var(--vd-#{$kind}-bg);
     }
   }
   // Dialog/file picker/progress retain native semantics, not Bootstrap modal markup.
   .vd-dialog { color: var(--vd-text); background: var(--vd-surface); }
   :is(.vd-button, .vd-input, .vd-select, .vd-textarea, .vd-check, .vd-range,
       .vd-tabs > [role=tab], .vd-mode-switch > button):focus-visible {
-    outline: 3px solid var(--vd-focus);
-    outline-offset: 3px;
+    outline: var(--vd-focus-width) solid var(--vd-focus);
+    outline-offset: var(--vd-focus-offset);
     box-shadow: none;
   }
   [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .vd-button { transition: none; } }
   @media (forced-colors: active) {
     :focus-visible { outline-color: Highlight; }
-    .vd-status { border-color: CanvasText; }
+    .vd-status, .vd-button { border: 1px solid CanvasText; }
     .vd-tabs > [role=tab][aria-selected=true], .vd-mode-switch > button[aria-pressed=true] {
-      border-color: Highlight; color: Highlight;
+      border-bottom: 2px solid Highlight; color: Highlight;
     }
   }

@@ -77,24 +77,29 @@ Production библиотека, workspace, редакторы, диалоги �
 
 ## Токены
 
+Значения задаются только в `themes/bootstrap.scss` (Sass-карта `$vd-theme-tokens`);
+адаптер выводит их в `:root` как `--vd-*`, `design-system/tokens.css` — генерируемая
+копия этого блока для статических прототипов. Направление 09.12.2026: спокойная
+утилита — нейтральные поверхности, один приглушённый зелёный акцент.
+
 | Группа | Значения / назначение |
 |---|---|
-| Фон | canvas `#F4F6F5`, surface `#FFFFFF`, subtle `#EEF3F0` |
-| Текст | primary `#202E29`, secondary `#53665C`, inverse `#FFFFFF` |
-| Акцент | accent `#17644D`, hover `#10513D`, pressed `#0B4030`, tint `#E6F2EC` |
-| Граница | border `#CDD8D1`, control `#81958A` (интерактивные границы) |
-| Статус | success `#17644D` / `#E6F2EC`; warning `#795000` / `#FFF4D6`; danger `#A32929` / `#FCECEC`; info `#245EA8` / `#EAF1FC` |
-| Фокус | `#245EA8`, сплошной 3 px, offset 3 px; forced-colors: Highlight |
-| Шрифт | `Segoe UI Variable`, `Segoe UI`, system-ui, sans-serif; без скачивания |
-| Размер | caption 12/18, label 13/20, body 14/21, reading 16/26, h3 18/25, h2 22/29, h1 28/36 px |
-| Вес | normal 400, medium 600, heading 650 (fallback 600) |
-| Интервалы | 4, 8, 12, 16, 24, 32, 48 px; между label/input 8; полями 16; секциями 24 |
-| Геометрия | control radius 8, card 12, dialog 16, pill 999 px |
-| Высота | стандартные button/input/select 40 px; compact 32 px только плотные панели; textarea ≥112 px |
-| Ширина | текст ≤76ch; dialog 560 px, редактор реплики ≤760 px; legacy nav 208 px относится только к исходному прототипу |
+| Фон | canvas `#F5F6F6`, surface `#FFFFFF`, subtle `#EEF0F0`, hover `#E6E9E8` |
+| Текст | text `#1F2523`, muted `#5C6662`, inverse `#FFFFFF` |
+| Акцент | accent `#2F6B58`, hover `#285C4B`, pressed `#214D3F`, tint `#E9F1ED` — только primary, выбор и фокус |
+| Граница | border `#DDE1DF`, border-strong `#C9CFCC` (кнопки), control `#8A9490` (поля, ≥3:1) |
+| Статус | success `#2F6B58` / `#E9F1ED`; warning `#85560A` / `#FBF1DC`; danger `#A83A3A` / `#FBECEB`; info `#2D5F9E` / `#EBF1F9` |
+| Фокус | accent, сплошной 2 px, offset 2 px (`--vd-focus-width`, `--vd-focus-offset`); forced-colors: Highlight |
+| Шрифт | `Segoe UI Variable Text`, `Segoe UI Variable`, `Segoe UI`, system-ui; без скачивания; controls наследуют шрифт |
+| Размер | caption 12, label 13, body 14, reading 16, h3 16, h2 20, h1 24 px |
+| Вес | normal 400, medium/heading 600 |
+| Интервалы | 4, 8, 12, 16, 24, 32 (48 — редкие отступы страницы); control-gap 8, group-gap 16 |
+| Геометрия | control radius 6, panel/card 8, dialog 12, pill 999 px |
+| Высота | button/input/select 36 px; compact 32 px; tabs 40 px; textarea ≥112 px |
+| Ширина | страница резиновая (поля 24 px, предел 1680 px); текст ≤72ch; меню 280, поповер 320, диалог 560, редактор реплики ≤760; навигация настроек 220 px |
+| Тень | панели без тени; меню `--vd-shadow-menu`; диалог `--vd-shadow-dialog` |
 | Движение | 150 ms для color/background/border; без transition:all; reduced-motion отключает |
 | Слои | обычный 0; sticky 10; нативный dialog в top layer; без произвольных z-index |
-| Тень | карточки без тени; dialog `0 16px 48px #122A2426` |
 
 Светлая тема — первый релиз. Dark theme не заявляется как готовая: нужен отдельный полный набор токенов и проверка media/select/editor. `color-scheme: light` предотвращает случайное смешение тем Windows. Числа времени/прогресса — tabular-nums. Нельзя делать служебный текст полупрозрачным ради «лёгкости».
 

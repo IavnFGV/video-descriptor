@@ -42,7 +42,7 @@ def test_sidebar_collapse_css_scoped_to_desktop_layout():
     assert '.app-shell>.app-content{grid-column:1;grid-row:2}' in mobile
     surfaces = (ROOT / 'design-system' / 'surfaces.css').read_text(encoding='utf-8')
     assert 'body:has(>.vd-global-nav).sidebar-collapsed .vd-global-nav{display:none}' in surfaces
-    assert 'body:has(>.vd-global-nav).sidebar-collapsed{max-width:var(--vd-content-width);padding-left:var(--vd-space-6)}' in surfaces
+    assert 'body:has(>.vd-global-nav).sidebar-collapsed{max-width:var(--vd-page-max);padding-left:var(--vd-space-6)}' in surfaces
     desktop_surfaces = surfaces.split('@media(min-width:801px)', 1)[1]
     assert 'body>.sidebar-toggle{position:fixed;top:var(--vd-space-2);left:calc(var(--vd-nav-width) + var(--vd-space-2));z-index:var(--vd-layer-sticky)}' in desktop_surfaces
     assert 'body.sidebar-collapsed>.sidebar-toggle{left:var(--vd-space-2)}' in desktop_surfaces
