@@ -23,7 +23,7 @@
 <a class="nav-item" id="diagnostics-open" href="#diagnostics">Диагностика</a>
 </nav>
 <div class="sidebar-bottom">
-<a class="system-summary vd-link" href="#diagnostics" aria-label="Состояние распознавания — открыть диагностику"><span class="dot" id="system-dot" aria-hidden="true"></span><span id="system-status" role="status">Проверяем распознавание…</span></a>
+<a class="system-summary vd-link" href="#diagnostics" aria-label="Состояние распознавания — открыть диагностику"><span class="dot pending" id="system-dot" aria-hidden="true"></span><span id="system-status" role="status">Проверяем распознавание…</span></a>
 </div>
 </aside>
 <div class="app-content">
@@ -45,7 +45,7 @@
 <p id="setup-callout-message">Откройте настройки, выберите нужные функции и разрешите загрузки. Приложение само подготовит выбранные компоненты.</p>
 <a class="vd-button vd-button--primary" href="#settings">Открыть настройки и разрешить подготовку</a>
 </section>
-<section class="card" id="bootstrap-notice" aria-label="Готовность приложения"><p id="bootstrap-message" role="status" aria-live="polite">Проверяем AI-компоненты…</p><button id="prepare-speech" class="vd-button" type="button" hidden>Скачать и подготовить</button><button id="cancel-preparation" class="vd-button" type="button" hidden>Остановить подготовку</button></section>
+<section class="card" id="bootstrap-notice" aria-label="Готовность приложения" data-state="checking"><p id="bootstrap-message" role="status" aria-live="polite">Проверяем AI-компоненты…</p><button id="prepare-speech" class="vd-button" type="button" hidden>Скачать и подготовить</button><button id="cancel-preparation" class="vd-button" type="button" hidden>Остановить подготовку</button></section>
 <div class="workspace" id="page-workspace">
 <div>
 <section id="new-record-view" hidden>

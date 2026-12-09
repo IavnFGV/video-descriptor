@@ -91,6 +91,8 @@
     link(help.body,'Подключение Ollama','ollama');
     link(help.body,'Подключение LM Studio','lmstudio');
     about.querySelector('button').onclick=()=>about.close();about.addEventListener('close',()=>{(helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();});document.body.append(about);
+    // The readiness summary speaks in the header only when something needs attention.
+    const summary=document.querySelector('.sidebar .system-summary');if(summary)header.append(summary);
     const caption=document.createElement('span');caption.className='desktop-app-caption';caption.textContent='Video Descriptor';header.append(caption);
     const feedback=document.createElement('p');feedback.className='desktop-command-status';feedback.setAttribute('role','status');header.after(feedback);
     const connection=document.createElement('p');connection.className='desktop-environment-status';connection.hidden=true;header.after(connection);
