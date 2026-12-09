@@ -490,6 +490,14 @@ UI → `ComputeManager` → `device_policy` → проверка реально�
 - `POST /api/native/prepare`: фоновая загрузка выбранной модели, same-origin и instance token.
 - `POST /api/upload?engine=whisper-local&device=...`: сервер создаёт доверенный device plan,
   сохраняет его в job до запуска очереди; команды/пути worker не принимаются от браузера.
+- UI перед загрузкой читает первый байт выбранного File. WebView2 отказывается читать
+  файл, изменившийся на диске после выбора (например, ещё записываемый), и такой
+  upload обрывается без единого байта на сервере. В этом случае UI сбрасывает выбор и
+  просит дождаться окончания записи и выбрать файл заново.
+- `POST /api/native/upload-failed {reason, percent, size}`: X-App-Instance и same-origin,
+  JSON ≤512 байт, `reason` = `file_changed` | `connection_lost`. Пишет событие
+  `upload_failed` (stage `upload`, `percent`, `size_bytes`) без имени файла и не ждёт
+  device lock.
 - `GET /api/native/events`: последние 80 событий, чтение ограничено 128 KiB.
 
 Worker NPU остаётся внешним сервисом на 8766, профиль small FP16/static/beam 1.

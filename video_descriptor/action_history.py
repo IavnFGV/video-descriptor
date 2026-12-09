@@ -11,7 +11,8 @@ from .platform_support import lock_file
 
 FIELDS = {'job_id', 'attempt', 'stage', 'requested', 'device', 'previous_device',
           'reason', 'model_sha256', 'status', 'format', 'language', 'route', 'code',
-          'operation_id', 'request_id', 'model', 'received', 'result_kind', 'task', 'component'}
+          'operation_id', 'request_id', 'model', 'received', 'result_kind', 'task', 'component',
+          'percent', 'size_bytes'}
 
 
 def record(action, *, path=None, folder=None, **fields):
@@ -99,6 +100,7 @@ def describe(event):
     labels['backend_request_failed'] = 'Внутренняя ошибка обработки запроса'
     labels['speech_progress_save_failed'] = 'Индикатор прогресса временно недоступен'
     labels['speech_result_save_failed'] = 'Не удалось сохранить результат распознавания'
+    labels['upload_failed'] = 'Копирование файла прервано'
     values = [labels.get(event['action'], event['action'])]
     for key in ('route', 'result_kind', 'stage', 'task', 'component', 'model', 'status', 'reason'):
         if event.get(key) is not None:

@@ -326,13 +326,34 @@
   for(const event of ['dragenter','dragover'])$('drop').addEventListener(event,e=>{e.preventDefault();$('drop').classList.add('over');});
   $('drop').addEventListener('dragleave',()=>{$('drop').classList.remove('over');});
   $('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');if(validateFile(e.dataTransfer.files,true)){$('file').files=e.dataTransfer.files;$('file').onchange();}});
-  $('upload').onsubmit=e=>{
+  // WebView2 refuses to read a File that changed on disk after it was chosen (for example a recording
+  // that is still being written): the upload then fails before any byte reaches the backend.
+  async function fileReadable(file){try{await file.slice(0,1).arrayBuffer();return true;}catch{return false;}}
+  function fileChanged(){
+    const text='Файл изменился после выбора — возможно, запись ещё идёт. Дождитесь окончания записи и выберите файл заново.';
+    $('file').value='';$('filename').textContent='Выберите файл или перетащите его сюда';
+    $('file-error').textContent=text;$('file-error').hidden=false;$('file').setAttribute('aria-invalid','true');$('drop').setAttribute('aria-invalid','true');
+    message(text,true);$('file').focus();
+  }
+  function reportUploadFailure(reason,loaded,size){
+    const percent=size?Math.min(100,Math.round(100*loaded/size)):0;
+    fetch('/api/native/upload-failed',{method:'POST',headers:{'Content-Type':'application/json','X-App-Instance':instance},body:JSON.stringify({reason,percent,size})}).catch(()=>{});
+    return percent;
+  }
+  $('upload').onsubmit=async e=>{
     e.preventDefault();if(uploading||$('start').disabled)return;const file=$('file').files[0];if(!validateFile($('file').files,true)){$('file').focus();return;}
+    uploading=true;const readable=await fileReadable(file);uploading=false;
+    if(!readable){reportUploadFailure('file_changed',0,file.size);fileChanged();return;}
+    let sent=0;
     const query=new URLSearchParams({filename:file.name,title:$('title').value,mode:'audio',engine:'whisper-local',device:$('speech-device').value,speech_only:'true',language:$('language').value});
     const xhr=new XMLHttpRequest();xhr.open('POST','/api/upload?'+query);uploading=true;$('start').disabled=true;$('start').setAttribute('aria-busy','true');$('start-label').textContent='Копируем запись…';$('upload-progress').removeAttribute('value');$('upload-progress').hidden=false;message('Копируем запись в библиотеку…');
-    xhr.upload.onprogress=e=>{if(e.lengthComputable)$('upload-progress').value=100*e.loaded/e.total;};
+    xhr.upload.onprogress=e=>{sent=e.loaded;if(e.lengthComputable)$('upload-progress').value=100*e.loaded/e.total;};
     xhr.onload=()=>{try{const data=JSON.parse(xhr.responseText);if(xhr.status!==202)throw Error(data.error||'Ошибка загрузки');message('Запись добавлена. Можно закрыть окно — обработка продолжится.');select(data.id);jobs().catch(e=>message(e.message,true));}catch(e){message(e.message,true);}};
-    xhr.onerror=()=>message('Соединение прервалось. Проверьте диагностику и повторите загрузку.',true);
+    xhr.onerror=async()=>{
+      if(!(await fileReadable(file))){reportUploadFailure('file_changed',sent,file.size);fileChanged();return;}
+      const percent=reportUploadFailure('connection_lost',sent,file.size);
+      message(`Копирование прервалось${percent?` на ${percent} %`:''}: приложение не получило файл. Повторите загрузку.`,true);
+    };
     xhr.onloadend=()=>{uploading=false;$('start').setAttribute('aria-busy','false');$('start-label').textContent='Расшифровать запись';$('upload-progress').hidden=true;readiness();};xhr.send(file);
   };
   $('stop-job').onclick=async()=>{const id=selected;clearTimeout(timer);$('stop-job').disabled=true;$('stop-job').textContent='Останавливаем…';try{await api('/api/native/cancel?id='+encodeURIComponent(id),{method:'POST',headers:{'X-App-Instance':instance}});message('Останавливаем обработку. Сохранённый текст останется доступен.');poll();}catch(e){message(e.message,true);$('stop-job').disabled=false;$('stop-job').textContent='Стоп';}};
@@ -415,9 +436,18 @@
   };
   localControls();
   localPreferences().catch(e=>{$('ollama-feedback').textContent=e.message;});
-  window.addEventListener('desktop-navigation',event=>{if(event.detail.command==='settings')diagnostics().catch(e=>message(e.message,true));});
+  window.addEventListener('desktop-navigation',event=>{if(event.detail.command==='settings')diagnostics().catch(e=>message(e.message,true));if(event.detail.command==='diagnostics')refreshDiagnostics(false);});
+  window.addEventListener('hashchange',()=>{if(location.hash==='#diagnostics')refreshDiagnostics(false);});
   $('setup-finish').onclick=async()=>{const b=$('setup-finish'),route=location.hash;b.disabled=true;try{await setupPost('complete');if(location.hash===route){location.hash='records';showView(true);}}catch(e){message(e.message,true);}finally{b.disabled=false;}};
-  $('diagnostics-refresh').onclick=async()=>{try{await setupPost('refresh');await diagnostics();await readiness();}catch(e){message(e.message,true);}};
+  // Opening the section re-reads the state; the button also re-detects components. Both show progress and the time.
+  async function refreshDiagnostics(detect){
+    const button=$('diagnostics-refresh'),status=$('diagnostics-status');if(button.getAttribute('aria-busy')==='true')return;
+    button.disabled=true;button.setAttribute('aria-busy','true');status.className='vd-help';status.textContent='Проверяем компоненты…';
+    try{if(detect)await setupPost('refresh');await diagnostics();await readiness();status.textContent='Обновлено в '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+    catch(e){status.className='vd-error';status.textContent='Не удалось обновить диагностику: '+e.message;}
+    finally{button.disabled=false;button.setAttribute('aria-busy','false');}
+  }
+  $('diagnostics-refresh').onclick=()=>refreshDiagnostics(true);
   $('download-model').onclick=()=>componentAction('whisper','install',{confirmed:$('download-consent').checked});
   $('probe-audio').onchange=()=>{if($('probe-audio').files.length)$('probe-filename').textContent=$('probe-audio').files[0].name;};
   async function runProbe(custom=false) {

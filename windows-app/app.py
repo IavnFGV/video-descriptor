@@ -413,10 +413,38 @@ def make_handler(value, instance, updates=None):
             # A problem report must work while setup, storage transfer or a job is busy.
             if urlsplit(self.path).path in {'/api/support/report', '/api/support/send', '/api/support/reveal'}:
                 return self.support_report()
+            # A browser-side upload failure never reaches /api/upload, so the UI reports it here.
+            if urlsplit(self.path).path == '/api/native/upload-failed':
+                return self.upload_failed()
             if manager is not None:
                 with manager._lock:
                     return self.handle_post()
             return self.handle_post()
+
+        def upload_failed(self):
+            """Record an upload the browser aborted: reason, percent and size only, no file name."""
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+            except ValueError:
+                length = -1
+            origin = self.headers.get('Origin')
+            if self.headers.get('X-App-Instance') != instance or (origin and urlsplit(origin).netloc != self.headers.get('Host')):
+                self.close_connection = True
+                return self.json_response(403, {'error': 'Откройте приложение заново'})
+            try:
+                if not 0 < length <= 512 or self.headers.get_content_type() != 'application/json':
+                    raise ValueError('Ожидается JSON со сведениями о загрузке')
+                body = json.loads(self.rfile.read(length))
+                reason, percent, size = body.get('reason'), body.get('percent'), body.get('size')
+                if (reason not in {'file_changed', 'connection_lost'}
+                        or type(percent) is not int or not 0 <= percent <= 100
+                        or type(size) is not int or size < 0):
+                    raise ValueError('Неверные сведения о загрузке')
+            except (ValueError, TypeError, AttributeError) as exc:
+                self.close_connection = True
+                return self.json_response(400, {'error': str(exc)})
+            record('upload_failed', stage='upload', status='error', reason=reason, percent=percent, size_bytes=size)
+            return self.json_response(200, {'recorded': True})
 
         def support_report(self):
             """Build the report zip and, only on the user's request, send it to Report Hub."""

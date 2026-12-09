@@ -286,7 +286,7 @@ Baseline `9ffa842`. `baseline.json` содержит SHA256 исходников
 | IDs / событие | Обработчик, запрос | Инвариант |
 |---|---|---|
 | file change; drop drag/drop | app.js:121–:124 | один File, не строка пути, одинаковые ограничения 4 GiB |
-| upload submit, start | app.js:125–:133 → POST `/api/upload?filename=&title=&mode=audio&engine=whisper-local&device=&speech_only=true&language=` raw File | XMLHttpRequest upload progress; только 202 успех; ответ id; не менять engine на редакторский |
+| upload submit, start | app.js:125–:133 → POST `/api/upload?filename=&title=&mode=audio&engine=whisper-local&device=&speech_only=true&language=` raw File | XMLHttpRequest upload progress; только 202 успех; ответ id; не менять engine на редакторский. Перед отправкой первый байт File читается: нечитаемый (изменённый после выбора) файл сбрасывает выбор с `file-error`; обрыв XHR даёт сообщение с процентом без ссылки на диагностику; оба случая уходят в POST `/api/native/upload-failed` |
 | speech-device change | :136 → POST `/api/compute-settings` `{speech_device}` | AUTO/NPU/GPU/CPU, применяется к новым jobs; availability ≠ ready |
 | jobs row; refresh | :73–:78, :138 → GET `/api/jobs`, GET `/api/speech?job=` | `selected`, `?job`, polling 2 s при active; 5 s после сети; stale-id guard |
 | retry | :134 → POST `/api/retry?id=` | сохранить id/cache, не создавать повтор upload |
@@ -295,7 +295,7 @@ Baseline `9ffa842`. `baseline.json` содержит SHA256 исходников
 | translate-run / notes-run | :139–:145 → POST `/api/native/postprocess` `{folder,task:translate|notes}` | instance; selected Ollama; отдельная версия из исправленной речи; не заменять `/api/notes-run` |
 | setup-open / setup-toggle / setup-finish | :146, :160–:161 → POST `/api/setup/complete` | completed не означает verified; повторное открытие доступно |
 | pick-model / inspect-model / setup-form | :30–:37, :149–:151 → POST `/api/setup/pick-model`, `/inspect`, `/model` | path; отмена picker не стирает поле; inspect не подключает; Windows native folder dialog |
-| diagnostics-refresh | :162 → POST `/api/setup/refresh`, GET `/api/setup/diagnostics`, `/api/doctor` | обновление hardware/backend readiness, не только наличие устройства |
+| diagnostics-refresh | :162 → POST `/api/setup/refresh`, GET `/api/setup/diagnostics`, `/api/doctor` | обновление hardware/backend readiness, не только наличие устройства. `diagnostics-status` (role=status) показывает «Проверяем компоненты…», «Обновлено в ЧЧ:ММ» или `vd-error`; кнопка `aria-busy`/disabled на время проверки. Открытие раздела (hash `#diagnostics` или меню «Диагностика…») перечитывает diagnostics и `/api/doctor` без POST refresh |
 | download-model | :163 → POST `/api/setup/download` `{confirmed:checkbox}` | источник/revision/bytes + явное согласие; без silent download |
 | probe-model / probe-custom | :164–:175 → POST `/api/setup/probe` | builtin JSON или raw WAV `audio/wav`; custom до 500000 bytes; формат/длительность проверяет backend |
 | ollama-refresh / ollama-form | :40–:45, :147–:148 → GET/POST `/api/setup/ollama` `{model,task}` | только установленная модель; translation и notes назначения; не обещать проверенную генерацию |
