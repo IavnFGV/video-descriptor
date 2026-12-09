@@ -189,6 +189,11 @@ fixed command `update-installer`); `updates-open` becomes secondary «Откры
 релиза». The browser downloads the installer; the app does not. A successful
 download start keeps its status text across the 15-second refresh.
 
+09.12.2026: `support-report-open` is «Связаться с разработчиком…» and the dialog
+heading is «Связаться с разработчиком»; the `support-description` label is «Сообщение»
+(problem, question or idea). `support-send-help` also states that a report without
+log errors reaches the author's private Telegram chat. IDs and actions are unchanged.
+
 08.12.2026: «Справка» adds `support-report-open` («Сообщить о проблеме…», Windows host
 only) and native `support-dialog` with `support-description` (`vd-textarea`,
 maxlength 5000), `support-status` (aria-live; `vd-error` on failure) and actions

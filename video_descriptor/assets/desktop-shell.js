@@ -139,8 +139,8 @@
       check.addEventListener('click',()=>{returnTo=help.details.querySelector('summary');closeMenus();});
       badge.addEventListener('click',()=>{returnTo=badge;closeMenus();});
       dialog.addEventListener('close',()=>{(returnTo.checkVisibility()?returnTo:helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();});
-      // Problem report: one local zip; a release build can also send it to the developer on request.
-      const report=command(help.body,'Сообщить о проблеме…',()=>{
+      // Contact the developer: one local zip (problem, question or idea); a release build can also send it on request.
+      const report=command(help.body,'Связаться с разработчиком…',()=>{
         closeMenus();reportStatus.textContent='';reportStatus.className='';reportReveal.hidden=true;reportPath=reportArchive='';
         const sendable=environment.health?.report_send===true;
         reportSend.hidden=!sendable;$('support-send-help').hidden=!sendable;$('support-save-help').hidden=sendable;
@@ -149,11 +149,11 @@
         reportDialog.showModal();reportText.focus();
       });report.id='support-report-open';check.after(report);
       const reportDialog=document.createElement('dialog');reportDialog.id='support-dialog';reportDialog.className='vd-dialog';reportDialog.setAttribute('aria-labelledby','support-heading');
-      reportDialog.innerHTML='<h2 id="support-heading">Сообщить о проблеме</h2>'+
-        '<p id="support-help" class="vd-help">Опишите, что вы делали и что пошло не так, или что хотелось бы доработать. В отчёт войдут это описание, журналы заданий и приложения, версия приложения и сведения о системе. Имена видеофайлов и пути к папкам могут встречаться в журналах. Видео, расшифровки, конспекты, запросы к моделям и ключи в отчёт не попадают.</p>'+
-        '<p id="support-send-help" class="vd-help" hidden>«Отправить разработчику» передаст этот архив на сервер отчётов автора приложения. Отправка происходит только по этой кнопке; копия архива остаётся на рабочем столе.</p>'+
+      reportDialog.innerHTML='<h2 id="support-heading">Связаться с разработчиком</h2>'+
+        '<p id="support-help" class="vd-help">Опишите проблему, вопрос или идею. Если что-то пошло не так, расскажите, что вы делали и что случилось. В отчёт войдут это описание, журналы заданий и приложения, версия приложения и сведения о системе. Имена видеофайлов и пути к папкам могут встречаться в журналах. Видео, расшифровки, конспекты, запросы к моделям и ключи в отчёт не попадают.</p>'+
+        '<p id="support-send-help" class="vd-help" hidden>«Отправить разработчику» передаст этот архив на сервер отчётов автора приложения. Отправка происходит только по этой кнопке; копия архива остаётся на рабочем столе. Если в журналах нет ошибок, текст сообщения придёт автору в личный чат Telegram.</p>'+
         '<p id="support-save-help" class="vd-help">Приложение сохранит архив на рабочий стол. Отправьте его разработчикам.</p>'+
-        '<label class="vd-field" for="support-description">Что произошло<textarea id="support-description" class="vd-textarea" rows="6" maxlength="5000" required aria-describedby="support-help support-status"></textarea></label>'+
+        '<label class="vd-field" for="support-description">Сообщение<textarea id="support-description" class="vd-textarea" rows="6" maxlength="5000" required aria-describedby="support-help support-status"></textarea></label>'+
         '<p id="support-status" role="status" aria-live="polite"></p>'+
         '<div class="vd-actions"><button id="support-send" type="button" class="vd-button vd-button--primary" hidden>Отправить разработчику</button><button id="support-create" type="button" class="vd-button vd-button--primary">Сохранить на диск</button><button id="support-reveal" type="button" class="vd-button" hidden>Показать файл</button><button id="support-close" type="button" class="vd-button">Закрыть</button></div>';
       document.body.append(reportDialog);
@@ -170,7 +170,7 @@
         if(reporting)return;
         if(!reportPath&&!reportText.value.trim()){
           reportText.setAttribute('aria-invalid','true');reportStatus.className='vd-error';
-          reportStatus.textContent='Опишите проблему или пожелание в нескольких словах.';reportText.focus();return;
+          reportStatus.textContent='Опишите проблему, вопрос или идею в нескольких словах.';reportText.focus();return;
         }
         if(environment.kind!=='windows'){reportStatus.className='vd-error';reportStatus.textContent='Приложение недоступно. Повторите после подключения.';return;}
         const label=button.textContent;

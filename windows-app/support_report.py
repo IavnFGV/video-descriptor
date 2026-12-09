@@ -305,7 +305,7 @@ def build(*, description, value, here, version, build_number, sources=None, dest
     `source` is the Report Hub {repo, ref, commit} of the running code, if known.
     """
     if not isinstance(description, str) or not description.strip():
-        raise ValueError('Опишите, что произошло или что нужно доработать')
+        raise ValueError('Опишите проблему, вопрос или идею')
     description = description.strip()[:MAX_DESCRIPTION]
     here = Path(here)
     created = datetime.fromtimestamp(clock(), UTC)
