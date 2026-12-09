@@ -394,10 +394,13 @@ html:has(body.vd-desktop){scroll-padding-top:calc(var(--vd-menu-height) + var(--
 .vd-desktop>.vd-global-nav::before{font-size:var(--vd-body);font-weight:var(--vd-medium);margin:var(--vd-space-2) var(--vd-space-3) var(--vd-space-6)}
 .vd-desktop .app-shell{padding-top:var(--vd-menu-height);grid-template-columns:minmax(0,1fr)}
 .vd-desktop .app-shell>.app-content{grid-column:1;grid-row:1}
-body.vd-desktop:has(>.vd-global-nav){padding:calc(var(--vd-menu-height) + var(--vd-space-4)) var(--vd-space-4) var(--vd-space-4);max-width:none}
-body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-space-4);max-width:none}
+body.vd-desktop:has(>.vd-global-nav){padding:calc(var(--vd-menu-height) + var(--vd-space-6)) var(--vd-page-padding) var(--vd-space-6);max-width:none}
+body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-page-padding);max-width:none}
 .vd-desktop .sidebar-bottom{padding:var(--vd-space-3);border-top:1px solid var(--vd-border)}
-.vd-desktop #main{max-width:1400px;padding:var(--vd-space-6);width:100%}
+.vd-desktop #main{max-width:none;margin:0;padding:var(--vd-space-6) var(--vd-page-padding) var(--vd-space-8);width:100%}
+/* Fluid page from 900 to 1920 px; forms and running text keep a readable measure. */
+.vd-desktop :is(#view-description,.footnote,.vd-help,#ai-summary,.setup-callout p){max-width:var(--vd-text-width)}
+.vd-desktop #new-record-view>.card{max-width:calc(var(--vd-form-width) + 160px + 2 * var(--vd-space-4))}
 .vd-desktop .page-heading{margin-bottom:var(--vd-space-4)}
 .vd-desktop h1{font-size:var(--vd-h1);line-height:1.3;font-weight:var(--vd-heading)}
 .vd-desktop h1[tabindex="-1"]:focus{outline:none}
@@ -414,19 +417,19 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-spa
 .vd-desktop #bootstrap-message{margin:0}.vd-desktop #bootstrap-notice button{margin-top:var(--vd-space-2)}
 .vd-desktop .job{min-height:64px;padding:var(--vd-space-4) var(--vd-space-2);gap:var(--vd-space-4)}
 .vd-desktop .job strong{font-weight:var(--vd-medium);font-size:var(--vd-body)}
-.vd-desktop #setup-wizard{max-width:1000px}
+.vd-desktop #setup-wizard{max-width:none}
 .desktop-settings-index{padding:0 0 var(--vd-space-4)}
 .desktop-settings-index .vd-status{padding:0 var(--vd-space-1);font-size:var(--vd-caption)}
 .vd-desktop #setup-wizard>.ai-section{padding:0;scroll-margin-top:calc(var(--vd-menu-height) + var(--vd-space-4))}
 .vd-desktop #setup-wizard>.ai-section>summary{padding:var(--vd-space-4);font-size:var(--vd-body)}
 .vd-desktop #setup-wizard>.ai-section[open]{padding:0 var(--vd-space-4) var(--vd-space-4)}
 .vd-desktop #setup-wizard>.ai-section[open]>summary{margin:0 calc(-1 * var(--vd-space-4)) var(--vd-space-4);border-bottom:1px solid var(--vd-border)}
-.vd-desktop #setup-wizard form{display:grid;gap:var(--vd-group-gap);max-width:800px}
+.vd-desktop #setup-wizard form{display:grid;gap:var(--vd-group-gap);max-width:var(--vd-form-width)}
 .vd-desktop #setup-wizard form .vd-field,.vd-desktop #setup-wizard form p{margin:0}
 .vd-desktop #ai-summary{font-weight:var(--vd-medium);color:var(--vd-text);line-height:1.6}
 .vd-desktop #desktop-preparation{margin-top:var(--vd-space-4);border-top:1px solid var(--vd-border);padding-top:var(--vd-space-4)}
 .vd-desktop #desktop-preparation>summary{font-weight:var(--vd-medium);margin-bottom:var(--vd-space-3)}
-.vd-desktop #desktop-preparation .vd-field{max-width:600px}
+.vd-desktop #desktop-preparation .vd-field{max-width:var(--vd-form-width)}
 .vd-desktop #diagnostics-view .check{display:grid;grid-template-columns:minmax(170px,1fr) minmax(0,2fr);align-items:start;gap:var(--vd-space-4);padding:var(--vd-space-3) 0}
 .vd-desktop #diagnostics-view .check .vd-status{justify-self:start}
 .vd-desktop #readiness-panel{font-size:var(--vd-label)}
@@ -582,6 +585,7 @@ html:not([data-workspace-tab=all]) .vd-desktop.recording-workspace.has-recording
   --vd-page-max: 1680px;
   --vd-settings-nav: 220px;
   --vd-nav-width: 208px;
+  --vd-form-width: 720px;
   --vd-menu-width: 280px;
   --vd-popover-width: 320px;
   --vd-text-width: 72ch;
