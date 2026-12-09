@@ -158,7 +158,8 @@ def test_installed_ui_workflow_uses_notes_tab_without_retired_translation(
 
         def evaluate(self, expression):
             if 'getClientRects' in expression:
-                return 0  # Settings are already closed.
+                # Workspace tabs are visible; settings are already closed.
+                return 1 if '#workspace-tab-' in expression else 0
             if expression.endswith('.disabled') and not expression.startswith('!'):
                 return False
             if 'getAttribute("aria-selected")' in expression:

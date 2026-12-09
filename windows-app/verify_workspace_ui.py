@@ -24,7 +24,8 @@ def select_workspace_tab(cdp, kind):
     if kind not in {'transcript', 'notes', 'article', 'details', 'processing'}:
         raise ValueError(f'Unknown workspace tab: {kind}')
     selector = '#workspace-tab-' + kind
-    wait_for(lambda: cdp.evaluate(f'!!document.querySelector({json.dumps(selector)})'))
+    # Tabs are shown once the recording snapshot loads; after a reload this is asynchronous.
+    wait_for(lambda: cdp.evaluate(f'!!document.querySelector({json.dumps(selector)})?.getClientRects().length'))
     cdp.click(selector)
     wait_for(lambda: cdp.evaluate(f'document.querySelector({json.dumps(selector)}).getAttribute("aria-selected")==="true"'))
 
