@@ -469,7 +469,7 @@
     if (translation) {
       progress = translation.total ? translation.completed / translation.total * 100 : 0;
       $('translation-summary').textContent = translation.total ? 'Переведено: ' + translation.completed + ' из ' + translation.total +
-        ' частей (включая кэш). Осталось: ' + translation.remaining +
+        ' частей (включая сохранённые). Осталось: ' + translation.remaining +
         (translation.remaining===0?'. Перевод готов.':snapshot.running?(translation.current>0?'. Сейчас обрабатывается часть '+translation.current+'.':'. Подготавливаем перевод.'):
           job?.cancelled?'. Перевод остановлен.':job?.status==='error'?'. Перевод прерван.':'. Перевод не активен.') : 'Подготавливаем перевод: ожидаем данные о разбиении.';
       changed('translation-blocks', translation.blocks, node => {
@@ -608,7 +608,7 @@
     $('processing-log').hidden = !snapshot.log.length;
 
     $('retry-job').hidden = !job || (!error && !(done && gaps));
-    $('retry-job').textContent = 'Продолжить из кэша';
+    $('retry-job').textContent = 'Продолжить с сохранённого места';
     window.studioUI.show(snapshot, job);
   }
   async function poll() {

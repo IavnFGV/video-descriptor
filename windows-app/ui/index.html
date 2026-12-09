@@ -127,7 +127,7 @@
 <p class="footnote">Реплики разделяются по участникам локально, без повторного распознавания речи. Создаётся отдельная версия из исправленных реплик.</p>
 </div>
 <button id="stop-job" type="button" hidden class="vd-button">Стоп</button>
-<button id="retry" type="button" hidden class="vd-button">Продолжить из кэша</button>
+<button id="retry" type="button" hidden class="vd-button">Продолжить с сохранённого места</button>
 <div id="transcript">
 </div>
 <p class="footnote" id="timing-note">
@@ -148,7 +148,7 @@
 <section class="card" id="setup-preparation">
 <details id="desktop-preparation" hidden><summary>Изменить функции и подготовить компоненты</summary></details>
 <h2>Выберите функции — остальное подготовим сами</h2>
-<p>Один раз выберите нужные функции и устройства, разрешите загрузки и нажмите «Сохранить и подготовить». Установка, проверка и переход к следующему компоненту выполняются автоматически. Можно уйти со страницы настроек и вернуться за прогрессом.</p>
+<p>Отметьте, что вам нужно, разрешите загрузки и нажмите «Сохранить и подготовить». Дальше всё произойдёт само. Можно уйти со страницы настроек и вернуться за прогрессом.</p>
 <label class="check-label"><input type="checkbox" id="prepare-whisper" checked class="vd-check"> Распознавание речи</label>
 <label class="vd-field">Устройство распознавания<select id="settings-speech-device" class="vd-select"><option value="AUTO">Автоматически (рекомендуется)</option><option value="CPU">Процессор (CPU)</option><option value="GPU">Видеокарта (GPU)</option><option value="NPU">Нейропроцессор (NPU)</option></select></label>
 <label class="check-label"><input type="checkbox" id="prepare-diarization" class="vd-check"> Разделение по участникам</label>
@@ -157,9 +157,9 @@
 <p id="diarization-prepare-help" class="footnote">Для работы на видеокарте (GPU) выберите её выше и отметьте разрешение на загрузку ниже. Для участников также примите условия и укажите токен Hugging Face в разделе «Участники».</p>
 <label class="check-label"><input type="checkbox" id="prepare-ollama" class="vd-check"> Локальные конспекты через Ollama</label>
 <button type="button" id="open-local-settings" class="vd-button vd-button--quiet">Подключение и языковая модель →</button>
-<p class="footnote">Подключение и модель выбираются в разделе «Локальный AI». Ollama используется только как внешний HTTP(S)-сервер; приложение не устанавливает и не запускает его.</p>
+<p class="footnote">Подключение и модель выбираются в разделе «Локальный AI». Ollama устанавливается и запускается отдельно — приложение только подключается к нему.</p>
 <p id="prepare-sources" class="footnote"></p>
-<label class="check-label"><input type="checkbox" id="prepare-consent" class="vd-check"> Разрешаю скачивание моделей и установку окружений для выбранных функций, включая выбранную видеокарту (GPU). Проверенные компоненты будут использованы повторно.</label>
+<label class="check-label"><input type="checkbox" id="prepare-consent" class="vd-check"> Разрешаю скачать модели и всё нужное для выбранных функций. Уже скачанное повторно не загружается.</label>
 <div class="setup-actions"><button type="button" id="prepare-selected" class="vd-button vd-button--primary">Сохранить и подготовить</button><button type="button" id="prepare-selected-stop" class="vd-button" hidden>Остановить подготовку</button></div>
 <p id="preparation-status" class="vd-status feedback" role="status" aria-live="polite"></p>
 <p id="ai-summary" role="status">Проверяем компоненты…</p>
@@ -174,7 +174,7 @@
 <div id="component-whisper"></div>
 <p id="setup-summary" class="footnote">Проверяем установленную модель…</p>
 <form id="setup-form" hidden>
-<p class="footnote">Подключите имеющуюся Whisper small FP16 в формате OpenVINO. Файлы останутся на месте. Проверка ничего не скачивает и не меняет модели.</p>
+<p class="footnote">Если модель Whisper small (FP16, OpenVINO) уже есть на диске, укажите её папку. Файлы останутся на месте, ничего не скачивается.</p>
 <label class="vd-field">Папка модели<input id="model-path" placeholder="Например: D:\AI\models\whisper-small" maxlength="1024" autocomplete="off" required class="vd-input" name="model-path">
 </label>
 <div class="setup-actions">
@@ -189,7 +189,7 @@
 <summary>Скачать проверенную модель Whisper</summary>
 <p id="download-info" class="footnote">
 </p>
-<p class="footnote">Требуются OpenVINO/GenAI 2026.4.1 (включены в установщик), около 550 МиБ на диске и CPU либо совместимый Intel GPU/NPU с драйвером. Существующие модели сохраняются.</p>
+<p class="footnote">Нужно около 550 МБ на диске. Работает на процессоре, а на совместимой видеокарте или нейропроцессоре Intel — быстрее. Уже скачанные модели сохраняются.</p>
 <label class="check-label">
 <input id="download-consent" type="checkbox" name="download-consent" class="vd-check"> Разрешаю скачать эту модель с Hugging Face</label>
 <button type="button" id="download-model" class="vd-button">Установить и проверить Whisper</button>
@@ -202,7 +202,7 @@
 </div>
 <details>
 <summary>Выбрать свой файл для проверки</summary>
-<label class="vd-file"><strong id="probe-filename">Выберите WAV для проверки</strong><span class="vd-help">Mono PCM16, 16 кГц, до 15 секунд и 500 КБ</span>
+<label class="vd-file"><strong id="probe-filename">Выберите WAV для проверки</strong><span class="vd-help">WAV: моно, 16 бит, 16 кГц, до 15 секунд и 500 КБ</span>
 <input id="probe-audio" type="file" accept=".wav,audio/wav" name="probe-audio" aria-describedby="operation-feedback">
 </label>
 <button id="probe-custom" type="button" class="vd-button">Проверить выбранный файл</button>
@@ -236,7 +236,7 @@
 </details>
 <details class="card ai-section" id="setup-cloud"><summary>Облачный AI (Gemini)</summary>
 <h2>Gemini · необязательно</h2>
-<p class="footnote">Проверка доступа запрашивает только список моделей, без данных записи. Ключ защищается учётной записью Windows (DPAPI).</p>
+<p class="footnote">При проверке запрашивается только список моделей — ваши записи никуда не отправляются. Ключ хранится зашифрованным под вашей учётной записью Windows.</p>
 <form id="gemini-form">
 <label class="vd-field">API-ключ (пустое поле сохраняет прежний)<input id="gemini-key" type="password" autocomplete="off" maxlength="512" class="vd-input" name="gemini-key">
 </label>
@@ -257,15 +257,15 @@
 </details>
 <details class="card ai-section" id="setup-participants"><summary>Участники</summary>
 <h2>Разделение по участникам</h2>
-<p id="diarization-setup-help" class="footnote">Автоматически подготовим отдельное окружение и модель community-1. Системный Python не нужен. Требуется не менее 8 ГиБ свободного места; загрузка пакетов может занять несколько гигабайт. Распознавание остаётся в своём окружении.</p>
+<p id="diarization-setup-help" class="footnote">Всё нужное скачаем и настроим сами, отдельно от распознавания. Понадобится около 8 ГБ свободного места, загрузка займёт время.</p>
 <div id="component-diarization"></div>
 
-<div id="diarization-prepare-fields" class="vd-control-group" hidden><div id="diarization-hf-fields" class="vd-control-group" hidden><p class="footnote">Для первой загрузки community-1 требуется принять условия Hugging Face и предоставить токен чтения. Токен защищается Windows DPAPI; в отчёты не попадает.</p>
+<div id="diarization-prepare-fields" class="vd-control-group" hidden><div id="diarization-hf-fields" class="vd-control-group" hidden><p class="footnote">Для первой загрузки community-1 требуется принять условия Hugging Face и предоставить токен чтения. Токен хранится зашифрованным и не попадает в отчёты.</p>
 <div class="vd-actions"><button type="button" id="hf-terms" class="vd-button">Открыть условия community-1</button>
 <button type="button" id="hf-tokens" class="vd-button">Получить токен Hugging Face</button></div>
 <label class="vd-field">Токен чтения Hugging Face (пустое поле сохраняет прежний)<input id="hf-token" type="password" autocomplete="off" maxlength="512" class="vd-input"></label>
 </div><label class="check-label"><input id="diarization-consent" type="checkbox" class="vd-check"> Условия доступа приняты; разрешаю загрузку окружения и модели</label>
-<button type="button" id="diarization-install" class="vd-button">Подготовить диаризацию</button></div>
+<button type="button" id="diarization-install" class="vd-button">Подготовить разделение по участникам</button></div>
 <p class="footnote">Автоматический режим пробует видеокарту, затем процессор. Явно выбранное устройство не заменяется другим. Нейропроцессор (NPU) пока не поддерживается для разделения по участникам.</p>
 </details>
 <details class="card ai-section" id="setup-storage"><summary>Папки хранения</summary>
@@ -301,7 +301,7 @@
 <p id="diagnostics-status" class="vd-help" role="status" aria-live="polite"></p>
 <div id="setup-diagnostics">
 </div>
-<p class="footnote">Обнаружение устройства и готовность модели проверяются отдельно. Настроенное подключение не означает проверенную генерацию.</p>
+<p class="footnote">Найденное устройство ещё не значит, что модель на нём готова, — это проверяется отдельно.</p>
 </section>
 <section class="card">
 <details>

@@ -198,7 +198,7 @@
         if(document.activeElement!==$('speech-device'))$('speech-device').value=c.settings.speech_device;
         if(document.activeElement!==$('settings-speech-device'))$('settings-speech-device').value=c.settings.speech_device;
         for(const id of ['speech-device','settings-speech-device'])for(const option of $(id).options){if(option.value==='AUTO')continue;const cap=c.capabilities[option.value];option.disabled=!cap.available;option.textContent=deviceName(option.value)+' · '+deviceReason(option.value);}
-        $('device-status').textContent=c.preparing?'Запускаем распознавание с моделью на диске…':c.error||(chosen?`Выбрано: ${deviceName(c.settings.speech_device)} → ${deviceName(chosen)}. Настройка применяется только к новым заданиям.`:'Нет готового поддержанного backend. См. диагностику.');
+        $('device-status').textContent=c.preparing?'Запускаем распознавание с моделью на диске…':c.error||(chosen?`Выбрано: ${deviceName(c.settings.speech_device)} → ${deviceName(chosen)}. Настройка применяется только к новым заданиям.`:'Распознавание пока не готово. Подробности — в «Диагностике».');
         $('readiness').replaceChildren(...['NPU','GPU','CPU'].map(name=>check(deviceName(name),c.capabilities[name].ready,deviceReason(name))),check('Ollama',d.ollama.ready,d.ollama.ready?'Настроено · без проверки генерации':'Нужна настройка'));
         $('ready-dot').className='dot'+(ready&&d.ffmpeg?' good':'');
         systemStatus(ready&&d.ffmpeg,c.preparing);
@@ -308,7 +308,7 @@
       }
     }
     $('retry').hidden=job.status!=='error';
-    $('retry').textContent=job.task==='diarize'?'Повторить разделение по участникам':result?.segments?.length?'Продолжить из кэша':'Повторить распознавание';
+    $('retry').textContent=job.task==='diarize'?'Повторить разделение по участникам':result?.segments?.length?'Продолжить с сохранённого места':'Повторить распознавание';
     const done=job.status==='done'&&result?.status==='done';$('exports').hidden=!done;
     $('postprocess-actions').hidden=!done||!result?.segments?.length;
     $('translate-run').disabled=processing;$('notes-run').disabled=processing;$('diarize-run').disabled=processing;
@@ -324,7 +324,7 @@
       $('ru-srt').href='/api/subtitles?'+new URLSearchParams({folder:job.folder,language:'ru',format:'srt'});
       $('open-report').href='/output/'+encodeURIComponent(job.folder)+'/report.html';
     }
-    $('timing-note').textContent=job.status==='error'?'':result.speaker_notice|| (result.no_speech?'Речь не обнаружена. Это решение VAD, а не ручная проверка записи.':'Таймкоды относятся к целым репликам. Разделение слов и участников в этом режиме не выполняется.');
+    $('timing-note').textContent=job.status==='error'?'':result.speaker_notice|| (result.no_speech?'Речь не обнаружена. Это автоматическая оценка — запись стоит прослушать.':'Таймкоды относятся к целым репликам. Разделение слов и участников в этом режиме не выполняется.');
     const content=JSON.stringify([job.id,result.segments,result.translations,result.speaker_names,result.edit_revision,done,result.no_speech]);
     if($('transcript').dataset.content===content)return;
     $('transcript').dataset.content=content;
@@ -418,7 +418,7 @@
       const text=available?'Доступен в OpenVINO; готовность модели — в панели AI':listed.length?'Виден в Windows, но недоступен в OpenVINO':'Не обнаружен Windows и OpenVINO';
       return check('Intel '+name+' · распознавание',available,text+(listed.length?' · '+listed.join(', '):''));
     };
-    $('setup-diagnostics').replaceChildren(check('CPU',true,d.hardware.cpu),deviceStatus('GPU',d.hardware.intel_gpu),deviceStatus('NPU',d.hardware.intel_npu),check('OpenVINO / GenAI',!!inv.openvino&&!!inv.genai,inv.openvino?`${inv.openvino} / ${inv.genai}`:'Требуется runtime из установщика'),check('Устройства OpenVINO',!!inv.devices.length,inv.devices.join(', ')||'Недоступно'),check('Конспект',d.notes.state==='configured',d.notes.selected||'Требуется настройка'),check('OCR',false,d.ocr.message),check('Диаризация',d.diarization.state==='configured',d.diarization.message));
+    $('setup-diagnostics').replaceChildren(check('CPU',true,d.hardware.cpu),deviceStatus('GPU',d.hardware.intel_gpu),deviceStatus('NPU',d.hardware.intel_npu),check('OpenVINO / GenAI',!!inv.openvino&&!!inv.genai,inv.openvino?`${inv.openvino} / ${inv.genai}`:'Нужны компоненты из установщика'),check('Устройства OpenVINO',!!inv.devices.length,inv.devices.join(', ')||'Недоступно'),check('Конспект',d.notes.state==='configured',d.notes.selected||'Требуется настройка'),check('OCR',false,d.ocr.message),check('Разделение по участникам',d.diarization.state==='configured',d.diarization.message));
     if(!document.activeElement.closest('#gemini-form')){$('gemini-model').value=d.gemini.model;$('gemini-ack').checked=d.gemini.gemini_consent===true;}
     $('gemini-key').placeholder=d.gemini.has_key?'Ключ сохранён':'Введите API-ключ';
   }
