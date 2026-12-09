@@ -518,13 +518,15 @@
         state.className='vd-status';state.setAttribute('role','status');details.className='footnote';progress.className='vd-progress';button.type='button';button.className='vd-button';remove.type='button';remove.className='vd-button vd-button--danger';
         caption.className='footnote';activity.className='footnote';caption.id='progress-caption-'+item.id;progress.setAttribute('aria-describedby',caption.id);
         const actions=document.createElement('div');actions.className='vd-actions';actions.append(button,remove);
-        box.replaceChildren(state,details,progress,caption,activity,actions);box.componentControls={state,details,progress,caption,activity,button,remove};
+        // Versions, paths and sizes are technical: available on request, not in the reading flow.
+        const more=document.createElement('details'),moreTitle=document.createElement('summary');more.className='component-details';moreTitle.textContent='Подробнее';more.append(moreTitle,details);
+        box.replaceChildren(state,more,progress,caption,activity,actions);box.componentControls={state,details,progress,caption,activity,button,remove,more};
       }
-      const {state,details,progress,caption,activity,button,remove}=box.componentControls;
+      const {state,details,progress,caption,activity,button,remove,more}=box.componentControls;
       state.dataset.tone=item.state==='error'?'danger':item.state==='ready'?'success':'info';
       state.textContent=(item.id==='ollama'?'Ollama · ':'')+(item.id==='ollama'?({not_installed:'Подключение не проверено',installed:'Сервер подключён',installing:'Проверка подключения'}[item.state]||componentNames[item.state]):componentNames[item.state]||item.state)+' · '+deviceMessage(item.message)+(item.state==='ready'&&item.fallback_reason?' · '+deviceMessage(item.fallback_reason):'');
       if(data.active===item.id&&item.preparing_device)state.textContent+=' · '+deviceName(item.preparing_device);
-      details.textContent=[item.version?'Версия: '+item.version:'',item.device?(item.state==='error'?'Последняя успешная проверка: ':['installing','downloading','verifying'].includes(item.state)?'Ранее подготовлено: ':'Устройство: ')+deviceName(item.device):'',item.model?'Модель: '+item.model:'',item.bytes_on_disk?'На диске: '+(item.bytes_on_disk/1024**3).toFixed(2)+' ГиБ':''].filter(Boolean).join(' · ');
+      details.textContent=[item.version?'Версия: '+item.version:'',item.device?(item.state==='error'?'Последняя успешная проверка: ':['installing','downloading','verifying'].includes(item.state)?'Ранее подготовлено: ':'Устройство: ')+deviceName(item.device):'',item.model?'Модель: '+item.model:'',item.bytes_on_disk?'На диске: '+(item.bytes_on_disk/1024**3).toFixed(2)+' ГиБ':''].filter(Boolean).join(' · ');more.hidden=!details.textContent;
       progress.hidden=data.active!==item.id;progress.setAttribute('aria-label',item.name);
       if(item.total){progress.max=item.total;progress.value=item.bytes||0;if(data.active===item.id)state.textContent+=' · '+Math.floor(100*(item.bytes||0)/item.total)+'%';}else progress.removeAttribute('value');
       caption.hidden=data.active!==item.id;

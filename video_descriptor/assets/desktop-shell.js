@@ -322,7 +322,7 @@
       preparation.open=$('setup-callout').dataset.complete!=='true';
       // Every settings section is one tab: preparation first, then the existing disclosures.
       const panels=[card,...wizard.querySelectorAll(':scope>details')];
-      const index=document.createElement('nav');index.className='desktop-settings-index vd-tabs';index.id='desktop-settings-index';index.setAttribute('role','tablist');index.setAttribute('aria-label','Разделы настроек');
+      const index=document.createElement('nav');index.className='desktop-settings-index vd-tabs';index.id='desktop-settings-index';index.setAttribute('role','tablist');index.setAttribute('aria-label','Разделы настроек');index.setAttribute('aria-orientation','vertical');
       const tabs=[];
       for(const [i,panel] of panels.entries()){
         if(!panel.id)panel.id='desktop-settings-'+i;
@@ -333,6 +333,9 @@
         button.dataset.settingsTab=panel.id;
         index.append(button);tabs.push(button);
         panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',button.id);
+        // The tab names the section; a disclosure summary would only collapse the open panel.
+        const summary=panel.querySelector(':scope>summary');
+        if(summary){summary.hidden=true;const title=document.createElement('h2');title.className='settings-panel-title';title.textContent=label;summary.after(title);}
       }
       wizard.prepend(index);
       // One section at a time: the tab owns the panel, the panel keeps its own ids.
@@ -354,8 +357,8 @@
         const current=tabs.indexOf(document.activeElement);
         if(current<0)return;
         let next=current;
-        if(event.key==='ArrowRight')next=(current+1)%tabs.length;
-        else if(event.key==='ArrowLeft')next=(current+tabs.length-1)%tabs.length;
+        if(['ArrowDown','ArrowRight'].includes(event.key))next=(current+1)%tabs.length;
+        else if(['ArrowUp','ArrowLeft'].includes(event.key))next=(current+tabs.length-1)%tabs.length;
         else if(event.key==='Home')next=0;
         else if(event.key==='End')next=tabs.length-1;
         else return;
