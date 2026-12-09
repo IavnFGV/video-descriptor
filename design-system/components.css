@@ -48,3 +48,6 @@
 .record-row:has(.record-row-link:focus-visible){outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
 .record-row .job-meta{grid-area:meta;color:var(--vd-muted);font-size:var(--vd-label);font-variant-numeric:tabular-nums}
 .record-row>.vd-button{grid-area:action;position:relative;z-index:1}
+
+/* A button that reads like a text link (in-app destination, no URL status bar). */
+button.vd-link{display:inline;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}

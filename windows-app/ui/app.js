@@ -244,7 +244,8 @@
     const seen=new Set();
     const recordings=all.sort((a,b)=>b.created-a.created).filter(job=>{const key=job.video||job.id;if(seen.has(key))return false;seen.add(key);return true;});
     const buttons=recordings.map(job=>{
-      const b=document.createElement('a');b.className='job';b.href='?job='+encodeURIComponent(job.id)+'#records';b.dataset.job=job.id;if(job.id===selected)b.setAttribute('aria-current','true');
+      // A button, not a link: WebView2 would otherwise show the local URL in a status bar on hover.
+      const b=document.createElement('button');b.type='button';b.className='job';b.dataset.job=job.id;if(job.id===selected)b.setAttribute('aria-current','true');
       const {kind,name}=recordTitle(job);
       const title=document.createElement('strong');title.textContent=name;
       const meta=document.createElement('span');meta.className='job-meta';meta.textContent=[recordDate(job.created),recordDuration(job.duration),kind].filter(Boolean).join(' · ');
@@ -254,7 +255,7 @@
         const state=document.createElement('span');state.className='vd-status';state.dataset.tone=job.cancelled?'neutral':{running:'info',error:'danger'}[job.status]||'neutral';
         state.textContent=job.cancelled?'Остановлено':statusNames[job.status]||job.status;b.append(state);
       }
-      b.onclick=e=>{if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();select(job.id);};return b;
+      b.onclick=()=>select(job.id);return b;
     });
     const key=JSON.stringify(all.map(job=>[job.id,job.title,job.filename,job.status,job.mode,job.duration,job.cancelled]));
     if($('jobs').dataset.content!==key){

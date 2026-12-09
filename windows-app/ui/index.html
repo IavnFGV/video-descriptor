@@ -18,12 +18,12 @@
 <span>Video<br>Descriptor</span>
 </a>
 <nav aria-label="Основная навигация">
-<a class="nav-item" id="records-open" href="#records" aria-current="page">Записи</a>
-<a class="nav-item" id="setup-open" href="#settings">Настройки AI</a>
-<a class="nav-item" id="diagnostics-open" href="#diagnostics">Диагностика</a>
+<button type="button" class="nav-item" id="records-open" data-route="#records" aria-current="page">Записи</button>
+<button type="button" class="nav-item" id="setup-open" data-route="#settings">Настройки AI</button>
+<button type="button" class="nav-item" id="diagnostics-open" data-route="#diagnostics">Диагностика</button>
 </nav>
 <div class="sidebar-bottom">
-<a class="system-summary vd-link" href="#diagnostics" aria-label="Состояние распознавания — открыть диагностику"><span class="dot pending" id="system-dot" aria-hidden="true"></span><span id="system-status" role="status">Проверяем распознавание…</span></a>
+<button type="button" class="system-summary" data-route="#diagnostics" aria-label="Состояние распознавания — открыть диагностику"><span class="dot pending" id="system-dot" aria-hidden="true"></span><span id="system-status" role="status">Проверяем распознавание…</span></button>
 </div>
 </aside>
 <div class="app-content">
@@ -43,7 +43,7 @@
 <section class="card setup-callout" id="setup-callout" hidden aria-labelledby="setup-callout-heading">
 <h2 id="setup-callout-heading">Подготовьте AI один раз</h2>
 <p id="setup-callout-message">Откройте настройки, выберите нужные функции и разрешите загрузки. Приложение само подготовит выбранные компоненты.</p>
-<a class="vd-button vd-button--primary" href="#settings">Открыть настройки и разрешить подготовку</a>
+<button type="button" class="vd-button vd-button--primary" data-route="#settings">Открыть настройки и разрешить подготовку</button>
 </section>
 <section class="card" id="bootstrap-notice" aria-label="Готовность приложения" data-state="checking"><p id="bootstrap-message" role="status" aria-live="polite">Проверяем AI-компоненты…</p><button id="prepare-speech" class="vd-button" type="button" hidden>Скачать и подготовить</button><button id="cancel-preparation" class="vd-button" type="button" hidden>Остановить подготовку</button></section>
 <div class="workspace" id="page-workspace">
@@ -136,7 +136,7 @@
 <section class="card" id="jobs-panel" aria-labelledby="jobs-heading">
 <h2 id="jobs-heading" hidden>Записи</h2>
 <div class="vd-actions desktop-record-actions">
-<a class="vd-button vd-button--primary" id="new-record-open" href="#new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новая запись</a>
+<button type="button" class="vd-button vd-button--primary" id="new-record-open" data-route="#new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новая запись</button>
 <button id="refresh" type="button" class="vd-button">Обновить список</button>
 </div>
 <div id="jobs" class="jobs">
@@ -163,7 +163,7 @@
 <div class="setup-actions"><button type="button" id="prepare-selected" class="vd-button vd-button--primary">Сохранить и подготовить</button><button type="button" id="prepare-selected-stop" class="vd-button" hidden>Остановить подготовку</button></div>
 <p id="preparation-status" class="vd-status feedback" role="status" aria-live="polite"></p>
 <p id="ai-summary" role="status">Проверяем компоненты…</p>
-<a class="vd-link" href="#diagnostics">Проверить компоненты в диагностике →</a>
+<button type="button" class="vd-link" data-route="#diagnostics">Проверить компоненты в диагностике</button>
 </section>
 <details class="card ai-section" id="setup-card"><summary>Распознавание речи</summary>
 <div class="card-title">
@@ -324,7 +324,7 @@
 </div>
 <div id="readiness">Проверяем компоненты…</div>
 <p class="footnote" id="npu-notice">Первая загрузка модели может занять около минуты.</p>
-<a class="vd-link" href="#settings">Настроить компоненты →</a>
+<button type="button" class="vd-link" data-route="#settings">Настроить компоненты</button>
 <p class="footnote">Начните с расшифровки. После проверки текста доступны конспект и экспорт.</p>
 
 </aside>

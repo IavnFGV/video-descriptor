@@ -63,7 +63,8 @@
       details.id=id;details.className='desktop-menu';summary.textContent=title;body.className='desktop-menu-content';details.append(summary,body);bar.append(details);return {details,body};
     }
     function link(body,title,key,id){
-      const a=id&&$(id)||document.createElement('a');a.textContent=title;
+      // In-app destinations are buttons: links would show the local URL in a WebView2 status bar.
+      const a=id&&$(id)||document.createElement('button');a.textContent=title;if(a.tagName==='BUTTON')a.type='button';
       if(id)a.id=id;
       a.dataset.desktopCommand=key;a.dataset.desktopNavigation='';
       body.append(a);return a;
@@ -221,9 +222,9 @@
       if(helpFocused&&!document.activeElement.checkVisibility())(helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();
       caption.textContent=versionLabel(value.health)||'Video Descriptor';
       for(const a of document.querySelectorAll('[data-desktop-command]')){
-        const href=route(a.dataset.desktopCommand);a.hidden=!href;if(href)a.href=href;
+        const href=route(a.dataset.desktopCommand);a.hidden=!href;if(href){if(a.tagName==='A')a.href=href;else a.dataset.href=href;}
       }
-      tools.details.hidden=![...tools.body.querySelectorAll('a')].some(a=>!a.hidden);
+      tools.details.hidden=![...tools.body.querySelectorAll('[data-desktop-command]')].some(a=>!a.hidden);
       if(value.kind==='windows'){
         mountWindowsCommands();$('stop').disabled=stopping||window.desktopShellStopped===true;
         loadUpdates().then(ui=>{
@@ -282,7 +283,7 @@
     // New menu links and shared navigation retain the existing dirty owners.
     let navigating=false;
     async function navigateFromShell(event){
-      const a=event.target.closest('a[data-desktop-navigation]');
+      const a=event.target.closest('[data-desktop-navigation]');
       if(!a||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
       event.preventDefault();event.stopImmediatePropagation();
       if(navigating)return;
@@ -292,12 +293,18 @@
         if(a.hidden||!await mayLeave(a))return;
         // Global destinations are canonical and never inherit the previous job.
         feedback.textContent='';window.dispatchEvent(new CustomEvent('desktop-navigation',{detail:{command:a.dataset.desktopCommand}}));
-        closeMenus();location.assign(a.href);
+        closeMenus();location.assign(a.dataset.href||a.href);
       }finally{navigating=false;}
     }
     document.addEventListener('click',navigateFromShell,true);
+    // Simple in-page destinations (hash views) declared on buttons.
+    document.addEventListener('click',event=>{
+      const target=event.target.closest('button[data-route]:not([data-desktop-navigation])');
+      if(target&&!target.disabled){closeMenus();location.assign(target.dataset.route);}
+    });
     if($('new-record-open')){
-      const button=$('new-record-open');button.dataset.desktopCommand='new';button.dataset.desktopNavigation='';button.href=route('new')||'/create';
+      const button=$('new-record-open');button.dataset.desktopCommand='new';button.dataset.desktopNavigation='';
+      if(button.tagName==='A')button.href=route('new')||'/create';else button.dataset.href=route('new')||'/create';
     }
     if(!localNavigation){
       navigation.classList.add('desktop-navigation');
@@ -314,7 +321,7 @@
     if(wizard){
       const card=wizard.querySelector(':scope>section'),preparation=$('desktop-preparation');
       preparation.hidden=false;preparation.open=true;
-      const preserve=new Set([preparation,card.querySelector('h2'),$('ai-summary'),$('preparation-status'),card.querySelector('a[href="#diagnostics"]')]);
+      const preserve=new Set([preparation,card.querySelector('h2'),$('ai-summary'),$('preparation-status'),card.querySelector('[data-route="#diagnostics"]')]);
       for(const node of [...card.children])if(!preserve.has(node))preparation.append(node);
       card.querySelector('h2').textContent='Функции и подготовка';
       card.append(preparation);card.insertBefore($('prepare-selected-stop'),preparation);

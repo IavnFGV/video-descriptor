@@ -52,6 +52,9 @@
 .record-row .job-meta{grid-area:meta;color:var(--vd-muted);font-size:var(--vd-label);font-variant-numeric:tabular-nums}
 .record-row>.vd-button{grid-area:action;position:relative;z-index:1}
 
+/* A button that reads like a text link (in-app destination, no URL status bar). */
+button.vd-link{display:inline;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+
 /* Source: windows-app/ui/layout.css */
 /* Desktop layout. Components and colors come from design-system/*.css. */
 *{box-sizing:border-box}
@@ -106,7 +109,7 @@ details>summary{cursor:pointer;font-size:var(--vd-label);font-weight:var(--vd-me
 pre{font:var(--vd-caption)/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto;background:var(--vd-subtle);padding:var(--vd-space-4);border-radius:var(--vd-radius-control)}
 /* Record row: name, secondary meta, a badge only for unusual states. */
 .jobs{display:grid;gap:var(--vd-space-1)}
-.job{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title state' 'meta state';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-3);border-radius:var(--vd-radius-control);color:var(--vd-text);text-decoration:none;min-width:0;cursor:pointer;transition:background-color var(--vd-motion)}
+.job{width:100%;border:0;background:transparent;font:inherit;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title state' 'meta state';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-3);border-radius:var(--vd-radius-control);color:var(--vd-text);text-decoration:none;min-width:0;cursor:pointer;transition:background-color var(--vd-motion)}
 .job:hover{background:var(--vd-subtle)}
 .job:active{background:var(--vd-hover)}
 .job strong{grid-area:title;min-width:0;font-weight:var(--vd-medium);overflow-wrap:anywhere}
@@ -154,7 +157,7 @@ summary:focus-visible,.nav-item:focus-visible,.brand:focus-visible,.job:focus-vi
 /* Menu titles sit on the content grid: the first title's text aligns with the page edge. */
 .desktop-menu-bar>:first-child:is(details)>summary,.desktop-menu-bar>:first-child:is(button){margin-left:calc(-1 * var(--vd-space-3))}
 /* Readiness appears in the header only when it needs attention; diagnostics has the details. */
-.desktop-header .system-summary{display:inline-flex;align-items:center;gap:var(--vd-space-2);margin-left:auto;padding:var(--vd-space-1) var(--vd-space-2);border-radius:var(--vd-radius-pill);background:var(--vd-warning-bg);color:var(--vd-warning);font-size:var(--vd-caption);font-weight:var(--vd-medium);text-decoration:none;white-space:nowrap}
+.desktop-header .system-summary{border:0;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:var(--vd-space-2);margin-left:auto;padding:var(--vd-space-1) var(--vd-space-2);border-radius:var(--vd-radius-pill);background:var(--vd-warning-bg);color:var(--vd-warning);font-size:var(--vd-caption);font-weight:var(--vd-medium);text-decoration:none;white-space:nowrap}
 .desktop-header .system-summary .dot{background:currentColor}
 .desktop-header .system-summary:hover{text-decoration:underline}
 .desktop-header .system-summary:has(.dot.good),.desktop-header .system-summary:has(.dot.pending){display:none}

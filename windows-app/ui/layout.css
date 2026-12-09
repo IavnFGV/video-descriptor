@@ -51,7 +51,7 @@ details>summary{cursor:pointer;font-size:var(--vd-label);font-weight:var(--vd-me
 pre{font:var(--vd-caption)/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto;background:var(--vd-subtle);padding:var(--vd-space-4);border-radius:var(--vd-radius-control)}
 /* Record row: name, secondary meta, a badge only for unusual states. */
 .jobs{display:grid;gap:var(--vd-space-1)}
-.job{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title state' 'meta state';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-3);border-radius:var(--vd-radius-control);color:var(--vd-text);text-decoration:none;min-width:0;cursor:pointer;transition:background-color var(--vd-motion)}
+.job{width:100%;border:0;background:transparent;font:inherit;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title state' 'meta state';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-3);border-radius:var(--vd-radius-control);color:var(--vd-text);text-decoration:none;min-width:0;cursor:pointer;transition:background-color var(--vd-motion)}
 .job:hover{background:var(--vd-subtle)}
 .job:active{background:var(--vd-hover)}
 .job strong{grid-area:title;min-width:0;font-weight:var(--vd-medium);overflow-wrap:anywhere}

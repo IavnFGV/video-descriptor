@@ -7,7 +7,7 @@
 /* Menu titles sit on the content grid: the first title's text aligns with the page edge. */
 .desktop-menu-bar>:first-child:is(details)>summary,.desktop-menu-bar>:first-child:is(button){margin-left:calc(-1 * var(--vd-space-3))}
 /* Readiness appears in the header only when it needs attention; diagnostics has the details. */
-.desktop-header .system-summary{display:inline-flex;align-items:center;gap:var(--vd-space-2);margin-left:auto;padding:var(--vd-space-1) var(--vd-space-2);border-radius:var(--vd-radius-pill);background:var(--vd-warning-bg);color:var(--vd-warning);font-size:var(--vd-caption);font-weight:var(--vd-medium);text-decoration:none;white-space:nowrap}
+.desktop-header .system-summary{border:0;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:var(--vd-space-2);margin-left:auto;padding:var(--vd-space-1) var(--vd-space-2);border-radius:var(--vd-radius-pill);background:var(--vd-warning-bg);color:var(--vd-warning);font-size:var(--vd-caption);font-weight:var(--vd-medium);text-decoration:none;white-space:nowrap}
 .desktop-header .system-summary .dot{background:currentColor}
 .desktop-header .system-summary:hover{text-decoration:underline}
 .desktop-header .system-summary:has(.dot.good),.desktop-header .system-summary:has(.dot.pending){display:none}
