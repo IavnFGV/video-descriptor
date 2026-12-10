@@ -1,5 +1,14 @@
 # История изменений
 
+10.12.2026: actions на Node.js 20 заменены версиями на Node.js 24 (закреплены по SHA):
+`actions/cache` v4.3.0 → v6.1.0, `actions/setup-node` v4.4.0 → v7.2.0,
+`actions/upload-artifact` v4.6.2 → v7.0.2. `checkout` (v5.1.0) и `setup-python`
+(v6.3.0) уже работали на Node.js 24 и не менялись. Ломающие изменения этих версий
+(ESM внутри, автокэш `setup-node` по полю `packageManager`, параметр
+`archive` у `upload-artifact`) текущие workflow не затрагивают: `packageManager` не
+задан, `archive` по умолчанию `true`. Проверено: `scripts/check-actions.py`,
+`scripts/check-fast.py`; запуск workflow на GitHub после push.
+
 10.12.2026: PyAV поднят с 18.1.0 до 18.1.1 в `windows-app/requirements-lock.txt`,
 `requirements-release.txt`, `release-wheels.json` и контейнерных
 `requirements-container.txt`/`.lock`. Версия 18.1.0 отозвана на PyPI из-за double free
