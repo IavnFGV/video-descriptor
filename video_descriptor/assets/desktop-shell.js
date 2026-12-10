@@ -407,13 +407,13 @@
       const exports=document.querySelector('.transcript-export-tools');
       if(exports){
         const message=document.createElement('span');message.className='vd-help';message.setAttribute('role','status');
-        const copy=command(exports,'Копировать',async()=>{
+        const copy=command(exports,'Копировать текст',async()=>{
           if(window.speechReplyEditing?.()){message.textContent='Сначала завершите правку реплики.';return;}
           const text=[...feed.querySelectorAll('.utterance .subtitle-original')].map(node=>node.textContent.trim()).filter(Boolean).join('\n\n');
           if(!text){message.textContent='В выбранной версии пока нет текста.';return;}
           try{await navigator.clipboard.writeText(text);message.textContent='Расшифровка скопирована.';}
           catch(_error){message.textContent='Буфер обмена недоступен. Выделите текст или скачайте TXT.';}
-        });copy.id='desktop-copy-transcript';copy.className='vd-button vd-button--compact';exports.append(message);
+        });copy.id='desktop-copy-transcript';copy.className='';(exports.closest('.vd-menu')||exports).after(message);
       }
       // Size the existing scroller, never replace its contents or reset scroll position.
       const fit=()=>{

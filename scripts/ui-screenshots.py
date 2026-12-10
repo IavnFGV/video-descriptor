@@ -1,6 +1,6 @@
 """Fixture screenshots of every desktop screen for visual review.
 
-PYTHONUTF8=1 python scripts/ui-screenshots.py OUTPUT_DIR [--widths 1000 1600]
+PYTHONUTF8=1 python scripts/ui-screenshots.py OUTPUT_DIR [--widths 1000 1600] [--pages records workspace]
 
 Starts the shared server over a temporary workspace with synthetic recordings and
 native fixtures, opens headless Edge and saves full-page PNGs of the library, new
@@ -139,6 +139,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[1000, 1600])
+    parser.add_argument('--pages', nargs='+', help='only these page names (records, new, settings, diagnostics, create, catalogue, workspace)')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     report = {}
@@ -163,6 +164,7 @@ def main():
                      ('diagnostics', '/#diagnostics', None), ('create', '/create', None),
                      ('catalogue', '/output/', None),
                      ('workspace', f'/create?job={job}', '#workspace-tabs [role=tab]')]
+            pages = [page for page in pages if not args.pages or page[0] in args.pages]
             for width in args.widths:
                 for name, path, tab_selector in pages:
                     metrics(c, width, 900)

@@ -441,7 +441,9 @@
     loadSpeakerNames();
     $('speaker-notice').hidden = !snapshot.speaker_notice;
     $('speaker-notice').textContent = snapshot.speaker_notice || '';
-    $('run-title').textContent = snapshot.title ? snapshot.display_title : job?.title ? job.title + ' [' + snapshot.filename + ']' : snapshot.display_title || snapshot.filename;
+    // The file name lives in «Сведения»; the heading carries only the recording title.
+    $('run-title').textContent = snapshot.title || job?.title || snapshot.filename || snapshot.display_title;
+    $('run-title').title = snapshot.filename || '';
     const status = snapshot.status || {};
     if (!savingThinking) $('live-thinking').checked = Boolean(snapshot.thinking_next);
     if (requestUrl !== snapshot.request_url) {
@@ -512,6 +514,7 @@
       const original={folder:snapshot.folder,segments:snapshot.speech.map(row=>({...row,speaker:row.speaker||'unknown'})),speaker_names:snapshot.speaker_names,
         edit_revision:snapshot.speech_edit_revision,speaker_options:snapshot.speaker_options,translations:Object.fromEntries(snapshot.speech.filter(row=>row.translation!=null).map(row=>[row.id,row.translation])),has_translation:Boolean(snapshot.translation_url)};
       // Unresolved intervals keep their place in the recording between recognized replies.
+      const tones=window.speakerTones(snapshot);
       const timeline=[...snapshot.speech.map((source,index)=>({kind:'reply',source,index})),
         ...gaps.map(gap=>({kind:'gap',gap}))].sort((a,b)=>(a.kind==='reply'?a.source.start:a.gap.start)-(b.kind==='reply'?b.source.start:b.gap.start));
       for (const entry of timeline) {
@@ -532,6 +535,7 @@
         const {source,index}=entry;
         const row = text('div', '', 'utterance'),heading=text('div','','reply-heading'),tools=text('div','','reply-tools');
         row.dataset.speechIndex=index;
+        if(tones.has(source.speaker))row.dataset.tone=tones.get(source.speaker);
         const editable=Boolean(original.edit_revision),onSave=saved=>savedSpeech(saved,snapshot.folder);
         heading.append(stamp(source.start));
         if(editable)heading.append(window.createSpeakerSelect(original,index,onSave,true));

@@ -41,6 +41,9 @@ def run(c, wait_for, root, out):
     titles = json.loads((root / 'output/lecture-titles.json').read_text(encoding='utf-8'))
     assert titles[str(root / 'data/meeting.mp4')] == 'Несохранённое название / Незбережена назва'
     c.click('#workspace-tab-transcript')
+    # Version deletion lives in the version's "⋯" menu next to the select.
+    assert not evaluate('document.querySelector("#delete-version").checkVisibility()')
+    c.click('#record-menu .vd-menu>summary')
     assert evaluate('document.querySelector("#delete-version").checkVisibility()')
     c.click('#delete-version')
     assert evaluate('document.querySelector("#delete-version-dialog").open')
@@ -67,7 +70,7 @@ def run(c, wait_for, root, out):
         c.screenshot(out / f'file-details-{width}.png')
         c.click('#workspace-tab-transcript')
         assert evaluate('document.querySelector("#recording-speech").getBoundingClientRect().width>=200'), width
-        assert evaluate('''(()=>{const button=document.querySelector('#delete-version').getBoundingClientRect(),
+        assert evaluate('''(()=>{const button=document.querySelector('#record-menu .vd-menu>summary').getBoundingClientRect(),
           panel=document.querySelector('#stage-speech').getBoundingClientRect(),
           tabs=document.querySelector('#workspace-tabs').getBoundingClientRect();
           return button.width>0 && button.left>=panel.left && button.right<=panel.right+1 &&

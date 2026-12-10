@@ -14,6 +14,16 @@
 `#records-search` фильтрует строки по названию на клиенте; «Обновить» — icon-only
 `#refresh` с прежним id. Список ограничен 1080 px.
 
+Расшифровка: `#delete-version` и `#delete-notes` перенесены в меню «⋯» (`details.vd-menu`)
+с прежними ids, handlers и подтверждением; `paintMaterialTabs` переносит меню целиком.
+`.transcript-export-tools` стал списком меню «Экспорт»; ссылки `download-*` и
+`#desktop-copy-transcript` сохранили ids и href. `#speech-count` перенесён в тулбар.
+`#run-title` показывает только название (имя файла — в `title` и «Сведениях»).
+Реплика получает `data-tone` 1–8 из `window.speakerTones(snapshot)`. Если текущая
+папка — внутренний снимок, select версии показывает её как выбранный пункт.
+Браузерные проверки `file_details_checks`, `workspace_material_checks` и
+`verify-recording-ui --spacing-only` открывают меню перед удалением.
+
 10.12.2026, спокойный стиль интерфейса:
 `/api/jobs` дополняет запись полем `duration` (секунды) из `processed_duration`
 манифеста `output/<folder>/manifest.json`, только при безопасном имени папки и

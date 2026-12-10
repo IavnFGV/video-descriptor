@@ -122,7 +122,7 @@
       const info = await post('/output/' + encodeURIComponent(snapshot.folder) + '/title.json', {title:$('source-title').value});
       snapshot.title = info.title; snapshot.display_title = info.display;
       window.studioDraft.clear($('source-title-form'));
-      $('run-title').textContent = info.display; $('source-title-status').textContent = 'Название сохранено.';
+      $('run-title').textContent = info.title || snapshot.filename || info.display; $('source-title-status').textContent = 'Название сохранено.';
     } catch (error) { $('source-title-status').textContent = error.message; }
   };
   let rememberedEngine = null;

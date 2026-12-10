@@ -395,7 +395,7 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             for kind in ['notes','article']:
                 c.click('#workspace-tab-'+kind)
                 wait_for(lambda kind=kind:evaluate(f'document.querySelector("#material-{kind}-controls").checkVisibility()'))
-                assert evaluate(f'document.querySelector("#delete-notes").getBoundingClientRect().left-document.querySelector("#recording-{kind}").getBoundingClientRect().right')==8
+                assert evaluate(f'document.querySelector(".recording-version:has(#delete-notes) .vd-menu>summary").getBoundingClientRect().left-document.querySelector("#recording-{kind}").getBoundingClientRect().right')==8
                 assert evaluate('document.querySelector("#stage-notes").getBoundingClientRect().top-document.querySelector("#workspace-tabs").getBoundingClientRect().bottom')==16
                 assert not evaluate(f'document.querySelector("#open-recording-{kind}").checkVisibility()')
             c.screenshot(out/'consistent-control-spacing.png')
@@ -536,7 +536,7 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             assert evaluate('document.querySelector("#report-editor").clientHeight')>before
             evaluate('document.querySelector("#report-editor").style.height=""')
             evaluate('document.querySelector("#speech-feed").scrollIntoView({block:"center"})')
-            geometry=evaluate("""(()=>{const nodes=['#subtitle-mode','#toggle-speaker-names','#download-srt','.subtitle-history button'].map(s=>document.querySelector(s));return nodes.map(n=>{const r=n.getBoundingClientRect();return {bottom:r.bottom,top:r.top,height:r.height}})})()""")
+            geometry=evaluate("""(()=>{const nodes=['#subtitle-mode','#toggle-speaker-names','.export-menu>summary','.subtitle-history button'].map(s=>document.querySelector(s));return nodes.map(n=>{const r=n.getBoundingClientRect();return {bottom:r.bottom,top:r.top,height:r.height}})})()""")
             assert abs(geometry[0]['bottom']-geometry[1]['bottom'])<2, geometry
             assert geometry[2]['top']>=geometry[0]['top'], geometry
             assert all(30<=x['height']<=34 for x in geometry), geometry

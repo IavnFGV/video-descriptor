@@ -4,6 +4,34 @@
   const speech=$('stage-speech'), notes=$('stage-notes'), left=document.createElement('div');
   left.className='recording-left'; layout.prepend(left); left.append($('shared-player'));
   $('record-versions').hidden=true;
+  // Dropdown on <details>: existing controls move in with their ids and handlers.
+  // Choosing an item closes the menu and leaves focus on its trigger for dialogs.
+  function menu(className,trigger,label){
+    const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('div');
+    details.className='vd-menu '+className;summary.className='vd-button vd-button--quiet vd-button--compact';summary.innerHTML=trigger;
+    if(label){summary.setAttribute('aria-label',label);summary.title=label;}
+    list.className='vd-menu-list';details.append(summary,list);
+    list.addEventListener('click',event=>{if(event.target.closest('a,button')){details.open=false;summary.focus();}},true);
+    return {details,list};
+  }
+  document.addEventListener('click',event=>{for(const open of document.querySelectorAll('details.vd-menu[open]'))if(!open.contains(event.target))open.open=false;});
+  document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const open=event.target.closest?.('details.vd-menu[open]');if(open){open.open=false;open.querySelector('summary').focus();}});
+  const more='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+  const versionMenu=menu('version-menu',more,'Действия с версией расшифровки');
+  $('delete-version').className='vd-menu-danger';$('delete-version').textContent='Удалить версию…';
+  versionMenu.list.append($('delete-version'));$('record-menu').append(versionMenu.details);
+  const notesMenu$=menu('version-menu',more,'Действия с версией материала');
+  $('delete-notes').className='vd-menu-danger';$('delete-notes').before(notesMenu$.details);notesMenu$.list.append($('delete-notes'));
+  const exportTools=document.querySelector('.transcript-export-tools');
+  if(exportTools){
+    const exportMenu=menu('export-menu','Экспорт');
+    exportTools.before(exportMenu.details);exportMenu.details.append(exportTools);exportMenu.list.remove();
+    exportTools.classList.add('vd-menu-list');
+    for(const link of exportTools.querySelectorAll('a'))link.className='';
+    exportTools.addEventListener('click',event=>{if(event.target.closest('a,button')){exportMenu.details.open=false;exportMenu.details.querySelector('summary').focus();}},true);
+  }
+  // The reply count joins the transcript toolbar instead of taking its own row.
+  document.querySelector('#stage-speech .subtitle-tools')?.append($('speech-count'));
   const speechHeading=document.createElement('div');speechHeading.className='recording-speech-heading';
   const label=document.createElement('label'); label.textContent='Версия расшифровки';
   const speechVersion=document.createElement('div');speechVersion.className='recording-version vd-control-group';
@@ -277,7 +305,8 @@
     }
     $('material-panel').setAttribute('aria-labelledby','material-tab-'+activeReportKind);
     const versionRow=$('material-'+activeReportKind+'-controls').querySelector('.recording-version');
-    if($('delete-notes').parentElement!==versionRow)versionRow.append($('delete-notes'));
+    const deleteNotes=$('delete-notes').closest('.vd-menu')||$('delete-notes');
+    if(deleteNotes.parentElement!==versionRow)versionRow.append(deleteNotes);
     $('article-status').hidden=activeReportKind!=='article';
     window.workspaceView?.refresh();
   }
@@ -362,6 +391,11 @@
       }
     }
     speechSelect.value=snapshot?.folder||data.folder;
+    // A transcript opened through an internal snapshot is still the one on screen: name it.
+    if(!speechSelect.value&&(snapshot?.folder||data.folder)){
+      const folder=snapshot?.folder||data.folder,item=data.speech.find(entry=>entry.folder===folder);
+      speechSelect.prepend(option(folder,item?speechName(item):folder));speechSelect.value=folder;
+    }
     for(const kind of ['notes','article'])$(kind==='notes'?'recording-notes':'recording-article').value=selectedReports[kind]||'';
     paintMaterialTabs();
     for(const kind of ['notes','article'])$('open-recording-'+kind).disabled=!selectedReports[kind];
@@ -374,7 +408,7 @@
     if(requestedReport)$('open-recording-'+activeReportKind).disabled=!own;
     if(window.studioUI.chooseIndependentReport(own||null)===false)return;
     if(activeReportKind==='article')$('notes-card').hidden=true;
-    $('delete-notes').textContent='Удалить';
+    $('delete-notes').textContent='Удалить версию…';
     $('delete-notes').setAttribute('aria-label',activeReportKind==='article'?'Удалить выбранную версию статьи':'Удалить выбранную версию конспекта');
     $('report-editor').title=activeReportKind==='article'?'Чтение и редактирование статьи':'Чтение и редактирование конспекта';
     $('recording-notes-origin').textContent=own?(activeReportKind==='article'?'Открыта статья':'Открыт конспект')+' · '+when(own.created):requestedReport?'Указанный вариант материала недоступен или относится к другому типу.':(activeReportKind==='article'?'Статья ещё не создана. Выберите «Создать новую статью…» в списке выше.':'Конспект ещё не создан. Выберите «Создать новый конспект…» в списке выше.');

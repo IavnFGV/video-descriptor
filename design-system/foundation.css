@@ -65,11 +65,11 @@ button,input,select,textarea{font:inherit}
 
 /* Dropdown menu built on details: summary is the trigger, the list floats over content. */
 .vd-menu{position:relative;display:inline-block;margin:0}
-.vd-menu>summary{list-style:none}
+.vd-menu>summary,.vd-menu[open]>summary{list-style:none;margin:0}
 .vd-menu>summary::-webkit-details-marker{display:none}
 .vd-menu>summary::before{content:none}
 .vd-menu-list{position:absolute;z-index:calc(var(--vd-layer-sticky) + 1);top:calc(100% + var(--vd-space-1));right:0;display:grid;min-width:180px;padding:var(--vd-space-1);background:var(--vd-surface);border:1px solid var(--vd-border);border-radius:var(--vd-radius-card);box-shadow:var(--vd-shadow-menu)}
-.vd-menu-list>:is(a,button){display:flex;align-items:center;gap:var(--vd-space-2);min-height:var(--vd-compact-height);margin:0;padding:var(--vd-space-1) var(--vd-space-3);border:0;border-radius:var(--vd-radius-control);background:transparent;color:var(--vd-text);font-size:var(--vd-label);text-align:left;text-decoration:none;white-space:nowrap;cursor:pointer}
+.vd-menu-list>:is(a,button){display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;gap:var(--vd-space-2);min-height:var(--vd-compact-height);margin:0;padding:var(--vd-space-1) var(--vd-space-3);border:0;border-radius:var(--vd-radius-control);background:transparent;color:var(--vd-text);font-size:var(--vd-label);text-align:left;text-decoration:none;white-space:nowrap;cursor:pointer}
 .vd-menu-list>:is(a,button):hover{background:var(--vd-subtle)}
 .vd-menu-list>.vd-menu-danger{color:var(--vd-danger)}
 .vd-menu-list>hr{margin:var(--vd-space-1) 0;border:0;border-top:1px solid var(--vd-border)}

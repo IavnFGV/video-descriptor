@@ -21,6 +21,12 @@
     try{const target=redo?item.after:item.before;const saved=await post('/api/speech-edit',{folder:binding.folder,revision:state.revision,action:'restore',segments:target.segments,translations:target.translations||{}});stack.pop();(redo?state.undo:state.redo).push(item);state.revision=saved.edit_revision;editing=false;binding.onSave(saved);binding.feedback.textContent=redo?'Действие повторено и сохранено.':'Действие отменено и сохранено.';}
     catch(error){binding.feedback.textContent=error.message+' Отмена не сохранена.';}finally{editing=false;state.busy=false;updateHistoryButtons();}
   }
+  // Stable participant colour index 1..8 by sorted speaker id; 'unknown' has no colour.
+  window.speakerTones=snapshot=>{
+    const ids=[...new Set([...(snapshot?.speaker_options||[]),...(snapshot?.speech||snapshot?.segments||[]).map(row=>row.speaker)])]
+      .filter(id=>id&&id!=='unknown').sort();
+    return new Map(ids.map((id,index)=>[id,index%8+1]));
+  };
   window.bindSpeechHistory=(root,folder,onSave)=>{
     let binding=historyBindings.get(root);
     if(!binding){const toolbar=document.createElement('div'),undo=document.createElement('button'),redo=document.createElement('button'),feedback=document.createElement('span');toolbar.className='subtitle-history vd-actions';undo.type=redo.type='button';undo.className=redo.className='vd-button vd-button--quiet vd-button--compact';undo.textContent='↶ Отменить';redo.textContent='↷ Повторить';undo.title='Ctrl+Z';redo.title='Ctrl+Shift+Z';feedback.setAttribute('role','status');toolbar.append(undo,redo,feedback);(root.querySelector('.subtitle-tools')||root).append(toolbar);binding={undo,redo,feedback};historyBindings.set(root,binding);undo.onclick=()=>speechHistoryStep(binding);redo.onclick=()=>speechHistoryStep(binding,true);}

@@ -18,23 +18,27 @@ def run(c, wait_for, root, out, empty_article=False):
     def version_control(kind, empty=False):
         select = '#recording-' + ('speech' if kind == 'transcript' else kind)
         button = '#delete-version' if kind == 'transcript' else '#delete-notes'
+        trigger = f'.recording-version:has({button}) .vd-menu>summary'
         assert evaluate(f'!!document.querySelector({json.dumps(select)}+" option[value=__new__]")')
         assert evaluate(f'!!document.querySelector({json.dumps(select)}+\' option[value=""]\')') == empty
         if kind != 'transcript':
             assert not visible('#open-recording-' + kind)
             assert not visible('#create-recording-notes' if kind == 'notes' else '#construction-article')
         style = evaluate(f'''(()=>{{const select=document.querySelector({json.dumps(select)}),
-          label=select.closest('label'),button=document.querySelector({json.dumps(button)}),
+          label=select.closest('label'),button=document.querySelector({json.dumps(trigger)}),
           row=select.closest('.recording-version'),s=getComputedStyle(select),l=getComputedStyle(label),
           a=select.getBoundingClientRect(),b=button.getBoundingClientRect();return {{
           font:s.fontSize,weight:l.fontWeight,label:l.fontSize,height:a.height,
           adjacent:row.contains(button)&&b.left>=a.right+7&&Math.abs(b.bottom-a.bottom)<1}};}})()''')
-        assert style['font'] == '13px' and style['label'] == '18px' and style['weight'] == '600', style
-        assert style['height'] == 40, style
+        # Compact version row: muted 13 px label, 32 px select, "⋯" menu 8 px to the right.
+        assert style['font'] == '13px' and style['label'] == '13px' and style['weight'] == '400', style
+        assert style['height'] == 32, style
         if empty:
-            assert not visible(button)
+            assert not visible(trigger)
             return
-        assert visible(button) and style['adjacent'], style
+        assert visible(trigger) and style['adjacent'], style
+        c.click(trigger)
+        assert visible(button)
         c.click(button)
         assert evaluate('document.querySelector("#delete-version-dialog").open')
         assert evaluate('document.activeElement.id==="cancel-delete-version"')
