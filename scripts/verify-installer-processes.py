@@ -4,6 +4,7 @@ import importlib.util
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -38,7 +39,6 @@ def main():
         pid = json.loads(launcher.stdout)
         orphan = lifecycle.psutil.Process(pid)
         # External executable with an installation path in argv must never be terminated.
-        import sys
         external = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(120)', str(worker)],
                                     creationflags=0x08000000)
         try:
@@ -60,6 +60,22 @@ def main():
             assert lifecycle.stop_confirmed(installation, recorded)
             assert not lifecycle.busy(installation)
             assert not lifecycle.psutil.pid_exists(pid)
+            # Installation backend -> browser -> setup -> helper: an installation
+            # process that is an ancestor of the helper must still be reported.
+            snapshot = Path(temp) / 'ancestor-snapshot.json'
+            helper = [sys.executable, '-X', 'utf8', str(root / 'windows-app/release_lifecycle.py'),
+                      '--root', str(installation), '--snapshot', str(snapshot)]
+            backend = installation / 'windows-app/app.py'
+            backend.write_text('import json,os,subprocess,sys\n'
+                               'code=subprocess.run(json.loads(sys.argv[1]),creationflags=0x08000000).returncode\n'
+                               'print(json.dumps({"pid":os.getpid(),"code":code}))\n', encoding='utf-8')
+            parent = subprocess.run([str(runtime / 'python.exe'), str(backend), json.dumps(helper)],
+                                    capture_output=True, text=True, check=True, timeout=60,
+                                    creationflags=0x08000000)
+            ancestor = json.loads(parent.stdout)
+            reported = json.loads(snapshot.read_text(encoding='utf-8'))['processes']
+            assert ancestor['code'] == 64, ancestor
+            assert any(p['pid'] == ancestor['pid'] and p['owned'] for p in reported), reported
         finally:
             if external.poll() is None:
                 external.terminate()
@@ -70,7 +86,8 @@ def main():
     report = {'status': 'PASS', 'scope': 'Disposable real Windows processes; no user services stopped',
               'checks': ['check-only preserves orphan', 'external Python referencing installation is refused',
                          'all identities checked before termination', 'confirmed orphan terminated',
-                         'installation unblocked', 'Unicode installation path'],
+                         'installation unblocked', 'installation ancestor of helper reported',
+                         'Unicode installation path'],
               'installer_dialog_clicked': False}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

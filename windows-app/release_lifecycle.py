@@ -7,13 +7,33 @@ from pathlib import Path
 
 import psutil
 
+UNINSTALLER = re.compile(r'unins\d+\.exe')
+
+
+def own_chain():
+    """PIDs of this helper and of the Inno uninstaller that may have launched it.
+
+    Other ancestors are not excluded: a browser started by the backend
+    (webbrowser.open) can launch setup, which makes the backend an ancestor of
+    this helper while it still holds installation files open.
+    """
+    own = psutil.Process()
+    chain = {own.pid}
+    for parent in own.parents():
+        try:
+            if UNINSTALLER.fullmatch(parent.name().lower()):
+                chain.add(parent.pid)
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+    return chain
+
 
 def busy(root):
     root = Path(root).resolve()
     found = []
-    parents = {p.pid for p in psutil.Process().parents()}
+    excluded = own_chain()
     for process in psutil.process_iter(['pid', 'exe', 'cmdline']):
-        if process.pid == psutil.Process().pid or process.pid in parents:
+        if process.pid in excluded:
             continue
         try:
             executable = process.info['exe']
@@ -73,7 +93,7 @@ def stop_confirmed(root, recorded):
     if recorded.get('root') != str(root):
         raise ValueError('Installation changed; check running processes again')
     targets = []
-    excluded = {psutil.Process().pid, *(p.pid for p in psutil.Process().parents())}
+    excluded = own_chain()
     for entry in recorded['processes']:
         if not entry['owned'] or entry['pid'] in excluded:
             raise ValueError('A process outside this installation cannot be stopped by setup')

@@ -1,13 +1,23 @@
 (() => {
   if(window.updatesUI)return;
   const $ = id => document.getElementById(id);
-  let instance, busy=false, revision=0, state, polling=null, notice='';
+  // opening: an external-open request is in flight. started: the installer
+  // download was handed to the browser for this release; another click would
+  // only start a duplicate download (the release page stays available).
+  let instance, busy=false, revision=0, state, polling=null, notice='', opening=false, started='';
+  const downloadKey = value => value?.latest ? value.latest.version+'#'+value.latest.build : '';
   const label = value => value ? value.version+(value.build==null?' (сборка разработки)':' (build '+(value.build>=12?String(value.build).padStart(4,'0'):value.build)+')') : '';
+  function actions(value) {
+    const available=value?.update_available===true && value.status!=='unsupported';
+    $('updates-open').disabled=!available||opening;
+    $('updates-download').disabled=!available||opening||(!!started&&started===downloadKey(value));
+  }
   function render(value) {
     state=value;
     const available=value.update_available===true && value.status!=='unsupported';
     $('updates-badge').hidden=!available;
-    for(const id of ['updates-download','updates-open']){$(id).hidden=!available;$(id).disabled=!available;}
+    for(const id of ['updates-download','updates-open'])$(id).hidden=!available;
+    actions(value);
     $('updates-check').disabled=value.status==='checking';
     $('updates-check').setAttribute('aria-busy', String(value.status==='checking'));
     $('updates-heading').textContent=available?'Доступно обновление':'Обновления';
@@ -45,12 +55,18 @@
   // No API metadata URL is ever sent back or used for navigation: the backend
   // builds both addresses from the verified release tag.
   async function openExternal(page, done, failed){
-    if (!state?.update_available) return;
+    if (!state?.update_available || opening) return;
+    if (page==='update-installer' && started===downloadKey(state)) return;
+    opening=true;
+    const key=downloadKey(state);
+    $('updates-download').disabled=true;$('updates-open').disabled=true;
     try {
       const response=await fetch('/api/setup/external',{method:'POST',headers:{'Content-Type':'application/json','X-App-Instance':instance},body:JSON.stringify({page})});
       if(!response.ok)throw new Error('open');
+      if(page==='update-installer')started=key;
       if(done){notice=done;$('updates-status').textContent=done;}
     } catch (_) {$('updates-status').textContent=failed;}
+    finally {opening=false; if(instance)actions(state);}
   }
   $('updates-download').onclick=()=>openExternal('update-installer',
     'Загрузка установщика началась в браузере. Когда она завершится, закройте Video Descriptor и запустите скачанный файл.',

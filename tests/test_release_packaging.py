@@ -223,6 +223,45 @@ def test_lifecycle_guard_matches_own_install_without_resolving_foreign_paths(tmp
     assert module.busy(root) == [2]
 
 
+def ancestor(pid, name):
+    process = Mock(pid=pid)
+    process.name.return_value = name
+    return process
+
+
+def test_lifecycle_guard_reports_installation_backend_that_is_an_ancestor(tmp_path, monkeypatch):
+    """Backend -> browser (webbrowser.open) -> setup -> helper must still block replacement."""
+    module = lifecycle_module()
+    root = tmp_path / 'installation'
+    root.mkdir()
+    backend = Mock(pid=20, info={'exe': str(root / 'python/python.exe'),
+                                 'cmdline': [str(root / 'python/python.exe'), str(root / 'windows-app/app.py')]})
+    uninstaller = Mock(pid=30, info={'exe': str(root / 'unins000.exe'), 'cmdline': []})
+    monkeypatch.setattr(module.psutil, 'process_iter', lambda attrs: [backend, uninstaller])
+    chain = [ancestor(11, 'setup.tmp'), ancestor(12, 'chrome.exe'), ancestor(20, 'python.exe'),
+             ancestor(30, 'unins000.exe')]
+    monkeypatch.setattr(module.psutil, 'Process', lambda: Mock(pid=1, parents=lambda: chain))
+    assert module.busy(root) == [20]
+
+
+def test_confirmed_stop_accepts_owned_ancestor_but_not_helper(tmp_path, monkeypatch):
+    module = lifecycle_module()
+    root = tmp_path.resolve()
+    backend = Mock(pid=20)
+    backend.exe.return_value = str(root / 'python/python.exe')
+    backend.create_time.return_value = 10
+    current = Mock(pid=1, parents=lambda: [ancestor(12, 'chrome.exe'), ancestor(20, 'python.exe')])
+    monkeypatch.setattr(module.psutil, 'Process', lambda pid=None: backend if pid == 20 else current)
+    monkeypatch.setattr(module.psutil, 'wait_procs', lambda processes, timeout: (processes, []))
+    monkeypatch.setattr(module, 'busy', lambda root: [])
+    entry = {'pid': 20, 'created': 10, 'exe': backend.exe(), 'owned': True}
+    assert module.stop_confirmed(root, {'root': str(root), 'processes': [entry]})
+    backend.terminate.assert_called_once()
+    helper = dict(entry, pid=1)
+    with pytest.raises(ValueError):
+        module.stop_confirmed(root, {'root': str(root), 'processes': [helper]})
+
+
 def lifecycle_module():
     path = Path(__file__).resolve().parents[1] / 'windows-app/release_lifecycle.py'
     spec = importlib.util.spec_from_file_location('lifecycle_stop', path)

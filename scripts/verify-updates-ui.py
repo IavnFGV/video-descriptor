@@ -108,15 +108,22 @@ def main():
             c.click('#updates-open')
             wait_for(lambda: len(calls) == 1)
             assert calls[0] == ('/api/setup/external', '{"page":"update-release"}')
+            # A repeated click must not hand the same installer download to the browser twice.
+            c.evaluate('for(let i=0;i<3;i++)document.querySelector("#updates-download").click()')
+            wait_for(lambda: len(calls) == 2)
+            assert calls[1] == ('/api/setup/external', '{"page":"update-installer"}')
+            wait_for(lambda: c.evaluate('window.updatesUI.refresh().then(()=>document.querySelector("#updates-download").disabled && !document.querySelector("#updates-open").disabled)'))
+            c.evaluate('document.querySelector("#updates-download").click()')
+            assert len(calls) == 2 and c.evaluate('document.querySelector("#updates-status").textContent.includes("Загрузка установщика началась")')
             c.call('Input.dispatchKeyEvent', type='keyDown', key='Escape', code='Escape', windowsVirtualKeyCode=27)
             c.call('Input.dispatchKeyEvent', type='keyUp', key='Escape', code='Escape', windowsVirtualKeyCode=27)
             wait_for(lambda: c.evaluate('!document.querySelector("#updates-dialog").open'))
             assert c.evaluate('document.activeElement.id==="updates-badge"')
             c.evaluate('document.querySelector("#desktop-help-menu").open=true')
             c.click('#updates-check')
-            wait_for(lambda: len(calls) == 2)
-            assert calls[1][0] == '/api/updates/check'
-            print('PASS: update badge, text safety, manual check, fixed external command, Escape/focus, 375–1440 px')
+            wait_for(lambda: len(calls) == 3)
+            assert calls[2][0] == '/api/updates/check'
+            print('PASS: update badge, text safety, manual check, fixed external command, single installer download, Escape/focus, 375–1440 px')
             base = f'http://127.0.0.1:{server.server_port}'
             shell = (ROOT / 'video_descriptor/assets/desktop-shell.js').read_text(encoding='utf-8')
             for path in ['/create?job=old&report=old', '/output/', '/help/ollama', '/help/lmstudio']:

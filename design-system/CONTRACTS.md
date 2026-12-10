@@ -203,6 +203,10 @@ install/restart controls or settings system.
 fixed command `update-installer`); `updates-open` becomes secondary «Открыть страницу
 релиза». The browser downloads the installer; the app does not. A successful
 download start keeps its status text across the 15-second refresh.
+10.12.2026: both update actions are disabled while an external-open request is in
+flight; after a successful `update-installer` start `updates-download` stays disabled
+for that release until the page reloads (refresh and manual checks keep it disabled),
+while `updates-open` remains available. IDs, payloads and headers are unchanged.
 
 09.12.2026: `support-report-open` is «Связаться с разработчиком…» and the dialog
 heading is «Связаться с разработчиком»; the `support-description` label is «Сообщение»
