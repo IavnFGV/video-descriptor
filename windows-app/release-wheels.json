@@ -12,8 +12,8 @@
     "sha256": "6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101"
   },
   {
-    "file": "av-18.1.0-cp311-abi3-win_amd64.whl",
-    "sha256": "ea1480b7a8d5405cb5f382b344731bf125fd2c1c6fae3964f6c48595628387ff"
+    "file": "av-18.1.1-cp311-abi3-win_amd64.whl",
+    "sha256": "2f93f859e0705abe2958889ef08699db44a3ff11964e1bbe2a6beb95a680e248"
   },
   {
     "file": "certifi-2026.11.20-py3-none-any.whl",

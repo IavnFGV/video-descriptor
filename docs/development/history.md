@@ -1,5 +1,13 @@
 # История изменений
 
+10.12.2026: PyAV поднят с 18.1.0 до 18.1.1 в `windows-app/requirements-lock.txt`,
+`requirements-release.txt`, `release-wheels.json` и контейнерных
+`requirements-container.txt`/`.lock`. Версия 18.1.0 отозвана на PyPI из-за double free
+при декодировании аудио с нестандартной раскладкой каналов. Хэши взяты из PyPI;
+хэш скачанного win_amd64-колеса совпал с `release-wheels.json`. Проверено: установка
+lock в `.venv`, `pip check`, `scripts/check-fast.py`. Контейнерный образ и релизная
+сборка с новым колесом локально не собирались.
+
 10.12.2026: установка 0.9.9 build 25 поверх предыдущей версии останавливалась
 на замене `python\libcrypto-3.dll`. Цепочка процессов: backend `app.py` →
 `chrome.exe` (запущен `webbrowser.open` кнопкой «Скачать установщик», браузер до
