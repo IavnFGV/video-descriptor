@@ -182,6 +182,19 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                                                            job=params.get('job', [''])[0]))
                 if path == "/api/jobs":
                     return self.json_response(200, list_jobs(root))
+                if path == "/api/thumbnail":
+                    from .thumbnails import thumbnail
+                    image = thumbnail(root, params.get("job", [""])[0])
+                    if image is None:
+                        return self.json_response(404, {"error": "Кадр недоступен"})
+                    body = image.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "private, max-age=300")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 if path == "/api/job":
                     id = params.get("id", [""])[0]
                     if not re.fullmatch(r"[0-9a-f]{32}", id):

@@ -54,13 +54,18 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .vd-desktop .card-title{margin-bottom:var(--vd-space-4)}
 .vd-desktop .card-title>h2{font-size:var(--vd-body);font-weight:var(--vd-medium)}
 .vd-desktop .card-title .vd-button{min-height:var(--vd-compact-height);font-size:var(--vd-label)}
-.desktop-record-actions{justify-content:space-between;margin-bottom:var(--vd-group-gap)}
+.desktop-record-actions{flex-wrap:nowrap;margin-bottom:var(--vd-space-3)}
+.records-search{position:relative;flex:1;max-width:360px;margin-right:auto}
+.records-search>svg{position:absolute;left:10px;top:50%;width:16px;height:16px;transform:translateY(-50%);fill:none;stroke:var(--vd-muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
+.records-search>.vd-input{padding-left:34px}
+.records-refresh{width:var(--vd-control-height);padding:0}
+.records-refresh>svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vd-desktop #records-view{max-width:1080px}
 .vd-desktop #bootstrap-notice{padding:var(--vd-space-3) var(--vd-space-4);background:var(--vd-warning-bg);border:0}
 /* Readiness is silent when everything works; it speaks only when action is needed. */
 #bootstrap-notice:not([data-state=attention]){display:none}
 .vd-desktop #bootstrap-message{margin:0}.vd-desktop #bootstrap-notice button{margin-top:var(--vd-space-2)}
-.vd-desktop .job{min-height:56px}
-.vd-desktop #jobs{margin:0 calc(-1 * var(--vd-space-3))}
+.vd-desktop #jobs{margin:0 calc(-1 * var(--vd-space-2))}
 .vd-desktop #setup-wizard{max-width:none}
 .vd-desktop #setup-wizard:not([hidden]){display:grid;grid-template-columns:var(--vd-settings-nav) minmax(0,1fr);gap:var(--vd-space-6);align-items:start}
 /* Settings: a vertical section list on the left, the selected section on the right. */

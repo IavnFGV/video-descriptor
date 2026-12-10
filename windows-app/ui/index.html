@@ -136,8 +136,9 @@
 <section class="card" id="jobs-panel" aria-labelledby="jobs-heading">
 <h2 id="jobs-heading" hidden>Записи</h2>
 <div class="vd-actions desktop-record-actions">
+<label class="records-search"><span class="visually-hidden">Поиск по названию</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><input id="records-search" class="vd-input" type="search" placeholder="Поиск по названию" autocomplete="off"></label>
+<button id="refresh" type="button" class="vd-button vd-button--quiet records-refresh" aria-label="Обновить список" title="Обновить список"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
 <button type="button" class="vd-button vd-button--primary" id="new-record-open" data-route="#new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новая запись</button>
-<button id="refresh" type="button" class="vd-button">Обновить список</button>
 </div>
 <div id="jobs" class="jobs">
 <p class="empty">Здесь появятся добавленные записи</p>

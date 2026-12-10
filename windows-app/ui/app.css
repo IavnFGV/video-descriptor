@@ -48,6 +48,8 @@
   --vd-icon-check: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
   --vd-icon-dash: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-width='3' d='M6 10h8'/%3e%3c/svg%3e");
   --vd-icon-dot: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%23fff'/%3e%3c/svg%3e");
+  --vd-icon-film: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3e%3crect x='3' y='5' width='18' height='14' rx='2'/%3e%3cpath d='m10 9 5 3-5 3z'/%3e%3c/svg%3e");
+  --vd-icon-wave: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3e%3cpath d='M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2'/%3e%3c/svg%3e");
   /* Type: 12 caption, 13 label, 14 body, 16 reading; headings 16/20/24 */
   --vd-font: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --vd-caption: 12px;
@@ -208,16 +210,25 @@ details>summary{cursor:pointer;font-size:var(--vd-label);font-weight:var(--vd-me
 .card details:not(.recognition-settings){border-top:1px solid var(--vd-border);padding-top:var(--vd-space-4);margin-top:var(--vd-space-4)}
 .card form>.vd-field{margin:var(--vd-space-4) 0}.check-label{display:flex;align-items:flex-start;gap:var(--vd-space-2);font-size:var(--vd-label);margin:var(--vd-space-4) 0}.check-label input{flex-shrink:0;margin-top:var(--vd-space-1);accent-color:var(--vd-accent)}
 pre{font:var(--vd-caption)/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto;background:var(--vd-subtle);padding:var(--vd-space-4);border-radius:var(--vd-radius-control)}
-/* Record row: name, secondary meta, a badge only for unusual states. */
-.jobs{display:grid;gap:var(--vd-space-1)}
-.job{width:100%;border:0;background:transparent;font:inherit;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title state' 'meta state';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-3);border-radius:var(--vd-radius-control);color:var(--vd-text);text-decoration:none;min-width:0;cursor:pointer;transition:background-color var(--vd-motion)}
+/* Record row: poster, name with date, duration column, a badge only for unusual states. */
+.jobs{display:grid;gap:2px}
+.job{width:100%;min-width:0;display:grid;grid-template-columns:96px minmax(0,1fr) auto 64px;grid-template-areas:'thumb title state length' 'thumb meta state length';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-2);border:0;border-radius:var(--vd-radius-card);background:transparent;color:var(--vd-text);font:inherit;text-align:left;text-decoration:none;cursor:pointer;transition:background-color var(--vd-motion)}
 .job:hover{background:var(--vd-subtle)}
 .job:active{background:var(--vd-hover)}
-.job strong{grid-area:title;min-width:0;font-weight:var(--vd-medium);overflow-wrap:anywhere}
-.job .job-meta{grid-area:meta;min-width:0;color:var(--vd-muted);font-size:var(--vd-label);font-variant-numeric:tabular-nums}
+.job[aria-current=true]{background:var(--vd-accent-tint)}
+.job-thumb{grid-area:thumb;position:relative;width:96px;aspect-ratio:16/9;overflow:hidden;border-radius:var(--vd-radius-control);background:var(--vd-subtle)}
+.job-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--vd-motion)}
+.job-thumb.has-image img{opacity:1}
+.job-thumb::after{content:'';position:absolute;inset:0;margin:auto;width:20px;height:20px;background:var(--vd-control);mask:var(--vd-icon-film) center/contain no-repeat}
+.job-thumb.is-audio::after{mask-image:var(--vd-icon-wave)}
+.job-thumb.has-image::after{content:none}
+.job strong{grid-area:title;align-self:end;min-width:0;font-weight:var(--vd-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .job-meta{grid-area:meta;align-self:start;min-width:0;color:var(--vd-muted);font-size:var(--vd-label)}
 .job .job-meta:empty{display:none}
-.job .vd-status{grid-area:state;white-space:nowrap}
+.job .job-duration{grid-area:length;justify-self:end;color:var(--vd-muted);font-size:var(--vd-label);font-variant-numeric:tabular-nums;white-space:nowrap}
+.job .vd-status{grid-area:state;justify-self:end}
 .job[aria-current=true] strong{color:var(--vd-accent)}
+.job[hidden]{display:none}
 .result video{width:100%;max-height:380px;display:block;margin:var(--vd-space-6) 0;border-radius:var(--vd-radius-control);background:var(--vd-text)}
 .tools{margin-bottom:var(--vd-space-6)}.row{padding:var(--vd-space-4) 0;border-bottom:1px solid var(--vd-border)}.row p{font-size:var(--vd-reading);line-height:1.65;overflow-wrap:anywhere;margin:var(--vd-space-2) 0 0}.row .translation{color:var(--vd-muted);border-left:3px solid var(--vd-control);padding-left:var(--vd-space-3)}
 .seek{font-variant-numeric:tabular-nums;font-weight:var(--vd-normal)}.row-edit{float:right}
@@ -304,13 +315,18 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .vd-desktop .card-title{margin-bottom:var(--vd-space-4)}
 .vd-desktop .card-title>h2{font-size:var(--vd-body);font-weight:var(--vd-medium)}
 .vd-desktop .card-title .vd-button{min-height:var(--vd-compact-height);font-size:var(--vd-label)}
-.desktop-record-actions{justify-content:space-between;margin-bottom:var(--vd-group-gap)}
+.desktop-record-actions{flex-wrap:nowrap;margin-bottom:var(--vd-space-3)}
+.records-search{position:relative;flex:1;max-width:360px;margin-right:auto}
+.records-search>svg{position:absolute;left:10px;top:50%;width:16px;height:16px;transform:translateY(-50%);fill:none;stroke:var(--vd-muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
+.records-search>.vd-input{padding-left:34px}
+.records-refresh{width:var(--vd-control-height);padding:0}
+.records-refresh>svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vd-desktop #records-view{max-width:1080px}
 .vd-desktop #bootstrap-notice{padding:var(--vd-space-3) var(--vd-space-4);background:var(--vd-warning-bg);border:0}
 /* Readiness is silent when everything works; it speaks only when action is needed. */
 #bootstrap-notice:not([data-state=attention]){display:none}
 .vd-desktop #bootstrap-message{margin:0}.vd-desktop #bootstrap-notice button{margin-top:var(--vd-space-2)}
-.vd-desktop .job{min-height:56px}
-.vd-desktop #jobs{margin:0 calc(-1 * var(--vd-space-3))}
+.vd-desktop #jobs{margin:0 calc(-1 * var(--vd-space-2))}
 .vd-desktop #setup-wizard{max-width:none}
 .vd-desktop #setup-wizard:not([hidden]){display:grid;grid-template-columns:var(--vd-settings-nav) minmax(0,1fr);gap:var(--vd-space-6);align-items:start}
 /* Settings: a vertical section list on the left, the selected section on the right. */
@@ -418,6 +434,7 @@ html:not([data-workspace-tab=all]) .vd-desktop.recording-workspace.has-recording
    Navigation: .vd-tabs, segmented .vd-mode-switch, .vd-menu. Status: .vd-status, .vd-badge.
    Containers: .card/.vd-panel. Disclosure: every details>summary gets one chevron. */
 button,input,select,textarea{font:inherit}
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .vd-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--vd-space-2);min-height:var(--vd-control-height);padding:0 var(--vd-space-4);border:1px solid var(--vd-border-strong);border-radius:var(--vd-radius-control);background:var(--vd-surface);color:var(--vd-text);font-size:var(--vd-body);font-weight:var(--vd-normal);line-height:1.2;text-align:center;text-decoration:none;white-space:nowrap;vertical-align:middle;cursor:pointer;user-select:none;transition:color var(--vd-motion),background-color var(--vd-motion),border-color var(--vd-motion)}
 .vd-button:hover{background:var(--vd-subtle);border-color:var(--vd-control);color:var(--vd-text)}

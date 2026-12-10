@@ -247,9 +247,14 @@
       // A button, not a link: WebView2 would otherwise show the local URL in a status bar on hover.
       const b=document.createElement('button');b.type='button';b.className='job';b.dataset.job=job.id;if(job.id===selected)b.setAttribute('aria-current','true');
       const {kind,name}=recordTitle(job);
+      b.dataset.search=name.toLocaleLowerCase('ru-RU');
+      const thumb=document.createElement('span');thumb.className='job-thumb';thumb.setAttribute('aria-hidden','true');
+      if(!/\.(wav|mp3|m4a|flac|ogg|opus|aac|wma)$/i.test(job.filename||job.video||'')){const img=new Image();img.alt='';img.loading='lazy';img.decoding='async';img.onload=()=>thumb.classList.add('has-image');img.onerror=()=>img.remove();img.src='/api/thumbnail?job='+encodeURIComponent(job.id);thumb.append(img);}
+      else thumb.classList.add('is-audio');
       const title=document.createElement('strong');title.textContent=name;
-      const meta=document.createElement('span');meta.className='job-meta';meta.textContent=[recordDate(job.created),recordDuration(job.duration),kind].filter(Boolean).join(' · ');
-      b.append(title,meta);
+      const meta=document.createElement('span');meta.className='job-meta';meta.textContent=[recordDate(job.created),kind].filter(Boolean).join(' · ');
+      const length=document.createElement('span');length.className='job-duration';length.textContent=recordDuration(job.duration);
+      b.append(thumb,title,meta,length);
       // A finished recording is the normal case; only unusual states carry a badge.
       if(job.cancelled||job.status!=='done'){
         const state=document.createElement('span');state.className='vd-status';state.dataset.tone=job.cancelled?'neutral':{running:'info',error:'danger'}[job.status]||'neutral';
@@ -264,7 +269,18 @@
       else{const empty=document.createElement('p');empty.className='empty';empty.textContent='Здесь появятся добавленные записи';$('jobs').replaceChildren(empty);}
     }
     for(const link of $('jobs').querySelectorAll('.job')){if(link.dataset.job===selected)link.setAttribute('aria-current','true');else link.removeAttribute('aria-current');}
+    filterRecords();
   }
+  // Client-side filter by title; the list itself and its refresh stay unchanged.
+  function filterRecords(){
+    const query=($('records-search')?.value||'').trim().toLocaleLowerCase('ru-RU');
+    let shown=0;
+    for(const row of $('jobs').querySelectorAll('.job')){const match=!query||row.dataset.search.includes(query);row.hidden=!match;if(match)shown++;}
+    let none=$('jobs').querySelector('.jobs-no-match');
+    if(query&&!shown&&$('jobs').querySelector('.job')){if(!none){none=document.createElement('p');none.className='empty jobs-no-match';$('jobs').append(none);}none.textContent='Нет записей с «'+$('records-search').value.trim()+'» в названии';}
+    else none?.remove();
+  }
+  $('records-search')?.addEventListener('input',filterRecords);
   function resetResult() {
     window.closeQuickReplyEdit();
     currentJob=null;$('stop-job').hidden=true;$('exports').hidden=true;$('postprocess-actions').hidden=true;$('retry').hidden=true;

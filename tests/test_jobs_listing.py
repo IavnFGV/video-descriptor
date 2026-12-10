@@ -29,3 +29,42 @@ def test_jobs_listing_ignores_invalid_manifest_duration(tmp_path):
     write(tmp_path / 'output/jobs/w/job.json', {'id': 'w', 'folder': 'rec-w', 'status': 'done'})
     write(tmp_path / 'output/rec-w/manifest.json', [1, 2])
     assert all('duration' not in job for job in list_jobs(tmp_path))
+
+
+def test_thumbnail_is_cached_and_failure_is_remembered(tmp_path, monkeypatch):
+    import os
+
+    import pytest
+
+    from video_descriptor import media, thumbnails
+    video = tmp_path / 'meeting.mp4'
+    video.write_bytes(b'video')
+    ident = 'a' * 32
+    write(tmp_path / f'output/jobs/{ident}/job.json', {'id': ident, 'video': str(video), 'status': 'done'})
+    calls = []
+
+    def fake_run(command):
+        calls.append(command)
+        if command[command.index('-ss') + 1] != '0.0':
+            raise RuntimeError('seek past end')
+        open(command[-1], 'wb').write(b'jpeg')
+        return ''
+    monkeypatch.setattr(media, 'run', fake_run)
+    image = thumbnails.thumbnail(tmp_path, ident)
+    assert image.read_bytes() == b'jpeg' and len(calls) == 2
+    assert thumbnails.thumbnail(tmp_path, ident) == image and len(calls) == 2
+    assert not list(image.parent.glob('thumbnail.*.jpg'))
+
+    # A changed source rebuilds; a failing one leaves a marker and is not retried.
+    os.utime(video, (image.stat().st_mtime + 10,) * 2)
+    monkeypatch.setattr(media, 'run', lambda command: calls.append(command) or (_ for _ in ()).throw(RuntimeError('bad')))
+    assert thumbnails.thumbnail(tmp_path, ident) is None
+    count = len(calls)
+    assert thumbnails.thumbnail(tmp_path, ident) is None and len(calls) == count
+
+    sound = tmp_path / 'voice.m4a'
+    sound.write_bytes(b'audio')
+    write(tmp_path / f'output/jobs/{"b" * 32}/job.json', {'id': 'b' * 32, 'video': str(sound), 'mode': 'audio'})
+    assert thumbnails.thumbnail(tmp_path, 'b' * 32) is None and len(calls) == count
+    with pytest.raises(ValueError):
+        thumbnails.thumbnail(tmp_path, '../job')

@@ -48,6 +48,8 @@
   --vd-icon-check: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
   --vd-icon-dash: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-width='3' d='M6 10h8'/%3e%3c/svg%3e");
   --vd-icon-dot: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%23fff'/%3e%3c/svg%3e");
+  --vd-icon-film: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3e%3crect x='3' y='5' width='18' height='14' rx='2'/%3e%3cpath d='m10 9 5 3-5 3z'/%3e%3c/svg%3e");
+  --vd-icon-wave: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3e%3cpath d='M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2'/%3e%3c/svg%3e");
   /* Type: 12 caption, 13 label, 14 body, 16 reading; headings 16/20/24 */
   --vd-font: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --vd-caption: 12px;
@@ -297,13 +299,18 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .vd-desktop .card-title{margin-bottom:var(--vd-space-4)}
 .vd-desktop .card-title>h2{font-size:var(--vd-body);font-weight:var(--vd-medium)}
 .vd-desktop .card-title .vd-button{min-height:var(--vd-compact-height);font-size:var(--vd-label)}
-.desktop-record-actions{justify-content:space-between;margin-bottom:var(--vd-group-gap)}
+.desktop-record-actions{flex-wrap:nowrap;margin-bottom:var(--vd-space-3)}
+.records-search{position:relative;flex:1;max-width:360px;margin-right:auto}
+.records-search>svg{position:absolute;left:10px;top:50%;width:16px;height:16px;transform:translateY(-50%);fill:none;stroke:var(--vd-muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
+.records-search>.vd-input{padding-left:34px}
+.records-refresh{width:var(--vd-control-height);padding:0}
+.records-refresh>svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vd-desktop #records-view{max-width:1080px}
 .vd-desktop #bootstrap-notice{padding:var(--vd-space-3) var(--vd-space-4);background:var(--vd-warning-bg);border:0}
 /* Readiness is silent when everything works; it speaks only when action is needed. */
 #bootstrap-notice:not([data-state=attention]){display:none}
 .vd-desktop #bootstrap-message{margin:0}.vd-desktop #bootstrap-notice button{margin-top:var(--vd-space-2)}
-.vd-desktop .job{min-height:56px}
-.vd-desktop #jobs{margin:0 calc(-1 * var(--vd-space-3))}
+.vd-desktop #jobs{margin:0 calc(-1 * var(--vd-space-2))}
 .vd-desktop #setup-wizard{max-width:none}
 .vd-desktop #setup-wizard:not([hidden]){display:grid;grid-template-columns:var(--vd-settings-nav) minmax(0,1fr);gap:var(--vd-space-6);align-items:start}
 /* Settings: a vertical section list on the left, the selected section on the right. */
@@ -411,6 +418,7 @@ html:not([data-workspace-tab=all]) .vd-desktop.recording-workspace.has-recording
    Navigation: .vd-tabs, segmented .vd-mode-switch, .vd-menu. Status: .vd-status, .vd-badge.
    Containers: .card/.vd-panel. Disclosure: every details>summary gets one chevron. */
 button,input,select,textarea{font:inherit}
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .vd-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--vd-space-2);min-height:var(--vd-control-height);padding:0 var(--vd-space-4);border:1px solid var(--vd-border-strong);border-radius:var(--vd-radius-control);background:var(--vd-surface);color:var(--vd-text);font-size:var(--vd-body);font-weight:var(--vd-normal);line-height:1.2;text-align:center;text-decoration:none;white-space:nowrap;vertical-align:middle;cursor:pointer;user-select:none;transition:color var(--vd-motion),background-color var(--vd-motion),border-color var(--vd-motion)}
 .vd-button:hover{background:var(--vd-subtle);border-color:var(--vd-control);color:var(--vd-text)}

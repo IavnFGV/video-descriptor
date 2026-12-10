@@ -42,6 +42,17 @@ TEXT = ['Сегодня обсудим план запуска и сроки.', 
         'Остались вопросы по дизайну настроек.', 'Предлагаю закончить черновик к пятнице.']
 
 
+def fixture_video(path, index):
+    """A short synthetic clip so library posters render; plain bytes when FFmpeg is absent."""
+    from video_descriptor.media import run
+    pattern = ['testsrc2', 'smptebars', 'rgbtestsrc', 'testsrc', 'pal75bars', 'yuvtestsrc'][index % 6]
+    try:
+        run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', f'{pattern}=size=320x180:rate=5:duration=6',
+             '-pix_fmt', 'yuv420p', str(path)])
+    except RuntimeError:
+        path.write_bytes(b'fixture')
+
+
 def build_workspace(root):
     video = root / 'data/meeting.mp4'
     video.parent.mkdir(parents=True)
@@ -75,10 +86,10 @@ def build_workspace(root):
             ('d' * 32, 'Лекция про релизы', 'original', 'running', 'audio', 'speech', now - 600),
             ('e' * 32, 'Демо для партнёров', 'original', 'error', 'audio', 'speech', now - 86400 * 9),
             ('f' * 32, 'Ретро за ноябрь', 'original', 'queued', 'audio', 'speech', now - 60)]
-    for ident, title, folder, status, mode, task, created in jobs:
+    for index, (ident, title, folder, status, mode, task, created) in enumerate(jobs):
         folder = f'{folder}-{ident[0]}'
         video = root / f'data/{title}.mp4'
-        video.write_bytes(b'fixture')
+        fixture_video(video, index)
         recording(folder, {'notes': 'notes', 'article': 'article'}.get(task, '') if status == 'done' else '', video)
         job_folder = root / 'output/jobs' / ident
         job_folder.mkdir(parents=True)
