@@ -5,7 +5,16 @@
 задача Fast в CI на Ubuntu падала на `pip install --require-hashes` (как минимум с
 09.12.2026). В `requirements-container.txt` версия `requests` приведена к 2.34.2.
 Остальные хэши lock сверены с PyPI. Проверено: `pip download --require-hashes` для
-manylinux/Python 3.12 по всему lock, `scripts/check-fast.py`.
+manylinux/Python 3.12 по всему lock, `scripts/check-fast.py`. Коммит `ad203b3` с
+этим исправлением опубликован с ошибочным сообщением от предыдущего коммита про actions.
+
+10.12.2026: `support_report.installation_id` на Linux больше не бросает исключение, если
+`runtime` является файлом. Очистка временного файла в обработчике ошибки получала
+`NotADirectoryError` (на Windows в той же ситуации возникает `FileNotFoundError`, который
+гасит `missing_ok`), и функция падала вместо возврата `None`. Ошибку показала задача Fast
+на Ubuntu после исправления хэша `requests`. Проверено: сценарий теста
+`test_installation_id_unavailable_state_is_omitted` в WSL до и после исправления,
+`scripts/check-fast.py`.
 
 10.12.2026: actions на Node.js 20 заменены версиями на Node.js 24 (закреплены по SHA):
 `actions/cache` v4.3.0 → v6.1.0, `actions/setup-node` v4.4.0 → v7.2.0,

@@ -7,6 +7,7 @@ when the user presses «Отправить разработчику».
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -97,7 +98,9 @@ def installation_id(here):
         temporary.write_text(json.dumps({'installation_id': value}) + '\n', encoding='utf-8')
         temporary.replace(path)
     except OSError:
-        temporary.unlink(missing_ok=True)
+        # When runtime is a file, Linux reports NotADirectoryError here, not FileNotFoundError.
+        with contextlib.suppress(OSError):
+            temporary.unlink(missing_ok=True)
         return None  # A per-call random id would inflate the hub's installation count.
     return value
 
