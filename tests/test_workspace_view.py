@@ -45,9 +45,9 @@ def test_workspace_assets_and_critical_controls():
     surfaces = (ROOT / 'design-system/surfaces.css').read_text(encoding='utf-8')
     assert 'label:has(>input:not([type=checkbox]):not([type=radio]))' in surfaces
     assert '\ninput:not([type=checkbox]):not([type=radio]){' not in surfaces
-    adapter = (ROOT / 'design-system/bootstrap-adapter.scss').read_text(encoding='utf-8')
-    assert '.vd-check { @extend .form-check-input; }' in adapter
-    assert '.vd-tabs > [role=tab]' in adapter and 'cursor: pointer' in adapter
+    foundation = (ROOT / 'design-system/foundation.css').read_text(encoding='utf-8')
+    assert '.vd-check{' in foundation
+    assert '.vd-tabs>[role=tab]{' in foundation and 'cursor:pointer' in foundation
 
 
 def test_visibility_module_has_no_processing_side_effects():

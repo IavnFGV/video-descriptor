@@ -116,15 +116,14 @@ documentation updates in the task report.
 
 ## UI styles build
 
-The shared UI uses local Bootstrap 5.3.9 CSS through a project-owned adapter, not
-Bootstrap JavaScript. Restore build dependencies with
-`npm ci --prefix design-system --ignore-scripts --no-audit --no-fund` using Node
->=20.19, then run `python scripts/build-ui-css.py`. The application and packaged
-runtime need neither Node nor Sass. Edit `design-system/themes/bootstrap.scss`
-for theme values and `design-system/bootstrap-adapter.scss` for component mapping;
-never edit generated CSS. `--check` compares bundles with prepared CSS without
-recompiling Sass. Migration status and the next bounded task are in the
-[Bootstrap plan](../../design-system/BOOTSTRAP-MIGRATION.md).
+The shared UI is plain project CSS with no framework and no compiler.
+`design-system/tokens.css` is the only place for colour, size and shape values;
+`design-system/foundation.css` is the shared component set (buttons, fields,
+tabs, segmented control, menu, status, disclosure). Surface sources
+(`components.css`, `surfaces.css`, `workspace.css`, `editor.css`, `desktop.css`,
+`windows-app/ui/layout.css`) use only `var(--vd-*)`. Run
+`python scripts/build-ui-css.py` to concatenate the three production bundles;
+never edit generated CSS. `--check` verifies that bundles match the sources.
 
 ## Task routes and dependencies
 

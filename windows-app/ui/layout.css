@@ -64,7 +64,6 @@ pre{font:var(--vd-caption)/1.6 ui-monospace,monospace;white-space:pre-wrap;overf
 .seek{font-variant-numeric:tabular-nums;font-weight:var(--vd-normal)}.row-edit{float:right}
 .result [role=status],#message{overflow-wrap:anywhere}
 .feedback:empty{display:none}
-.setup-steps{padding-left:var(--vd-space-6);display:grid;gap:var(--vd-space-3)}
 footer{padding-top:var(--vd-space-6);border-top:1px solid var(--vd-border);color:var(--vd-muted);font-size:var(--vd-caption)}
 summary:focus-visible,.nav-item:focus-visible,.brand:focus-visible,.job:focus-visible{outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
 @media(max-width:1100px){.workspace{grid-template-columns:1fr}.readiness .check{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}

@@ -61,12 +61,12 @@ legacy web library также доступна по `/output/`.
 Оба компонента поставляются локально в `video_descriptor/assets` и копируются в
 `assets/` рядом с отчётом: CDN, npm-сборка и база данных для работы не нужны.
 Лицензии лежат там же. Панель и предпросмотр настроены в `editor.js`; `editor.css`
-собирается из общего design-system и Bootstrap-адаптера. Тема меняется в
-`design-system/themes/bootstrap.scss`, сборка — `python scripts/build-ui-css.py`.
+собирается из общего design-system (`tokens.css`, `foundation.css`), сборка —
+`python scripts/build-ui-css.py`.
 Атомарное сохранение с проверкой версии — в `editor.py` и `serve.py`.
 
 Встроенный редактор получает текущие JS/CSS от сервера. Для старой разметки
-известные controls и переключатель режима получают роли адаптера только в HTTP-ответе
+известные controls и переключатель режима получают общие роли `vd-*` только в HTTP-ответе
 через `report.with_editor_control_roles`. Файлы отчёта, ручной текст и revisions
 не меняются; для этого оформления `--refresh-only` не требуется.
 

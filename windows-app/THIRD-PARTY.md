@@ -1,12 +1,7 @@
 # Компоненты и условия распространения
 
-UI-основа включает Bootstrap 5.3.9 (MIT), установленный как build-only dependency
-с integrity в `design-system/package-lock.json`. Полный текст MIT включён в
-генерируемые CSS bundles; отдельный оригинал —
-[`bootstrap-LICENSE.txt`](../design-system/vendor/bootstrap-LICENSE.txt).
-Bootstrap JS/Popper в runtime не включаются. Sass 1.108.2 и npm-зависимости нужны
-только для сборки CSS, не поставляются как Node runtime приложения.
-Публичная упаковка нового оформления ещё не проверена.
+UI-стили — собственный CSS проекта (`design-system/`), без сторонних CSS-фреймворков
+и без Node/Sass при сборке.
 
 Единственный текущий профиль — стандартный установщик. Domestic/cached-профили
 с встроенными Whisper/community-1 удалены; прежние инструкции для них не применяются.

@@ -87,12 +87,11 @@ incomplete recording-only dialog. Settings index buttons only open
 and focus existing sections. Initial ready preparation is compact, while its live
 status/stop stay outside optional controls. User-triggered transcript copy writes
 rendered original utterances to the clipboard, with no backend/API persistence.
-`design-system/desktop.css` owns shared chrome layout. The Bootstrap 5.3.9 CSS adapter
-is now the final layer in all three generated bundles; its Sass theme exports the
-existing vd token names. Node/Sass are build-only, not Windows runtime requirements.
-No Bootstrap JS, framework migration, API or preference-store change is involved.
-Presentation migration has a completed browser visual pass, not release acceptance;
-[status and build contract](../design-system/BOOTSTRAP-MIGRATION.md).
+`design-system/desktop.css` owns shared chrome layout. Since 11 December 2026 the
+UI has no CSS framework or compiler: `design-system/tokens.css` holds every value,
+`design-system/foundation.css` the shared components, and `scripts/build-ui-css.py`
+concatenates them with surface sources into the three bundles. No API or
+preference-store change is involved.
 See [design evidence and acceptance limits](../design-system/DESKTOP-REDESIGN.md).
 
 ## Уведомления об обновлениях (12.11.2026)
