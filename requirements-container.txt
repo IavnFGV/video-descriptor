@@ -1,6 +1,6 @@
 # CPU runtime only. No torch, OpenVINO, pyannote or model weights.
 pydantic==2.14.1
-requests==2.32.5
+requests==2.34.2
 faster-whisper==1.2.1
 av==18.1.1
 opencv-python-headless==4.14.0.94

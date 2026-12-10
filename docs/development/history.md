@@ -1,5 +1,12 @@
 # История изменений
 
+10.12.2026: в `requirements-container.lock` исправлен хэш `requests==2.34.2`. При
+обновлении с 2.32.5 (22.11.2026) версия изменилась, а хэш остался от 2.32.5, поэтому
+задача Fast в CI на Ubuntu падала на `pip install --require-hashes` (как минимум с
+09.12.2026). В `requirements-container.txt` версия `requests` приведена к 2.34.2.
+Остальные хэши lock сверены с PyPI. Проверено: `pip download --require-hashes` для
+manylinux/Python 3.12 по всему lock, `scripts/check-fast.py`.
+
 10.12.2026: actions на Node.js 20 заменены версиями на Node.js 24 (закреплены по SHA):
 `actions/cache` v4.3.0 → v6.1.0, `actions/setup-node` v4.4.0 → v7.2.0,
 `actions/upload-artifact` v4.6.2 → v7.0.2. `checkout` (v5.1.0) и `setup-python`
