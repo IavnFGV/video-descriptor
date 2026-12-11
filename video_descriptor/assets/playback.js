@@ -12,7 +12,7 @@
   }
   let rate=readRate();
   const button=document.createElement('button');
-  button.type='button';button.id='playback-rate';button.className='vd-button vd-button--quiet vd-button--compact';
+  button.type='button';button.id='playback-rate';button.className='vd-button vd-button--compact player-rate';
   button.title='Нажмите, чтобы сменить скорость. Ctrl+Shift+, — медленнее, Ctrl+Shift+. — быстрее';
   document.querySelector('#shared-player .player-actions')?.prepend(button);
   function paint(){

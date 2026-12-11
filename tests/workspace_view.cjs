@@ -8,10 +8,10 @@ function boot(value,failures={},search='',hash=''){
   const attempts={get:0,set:0},applies={count:0};
   const root={dataset:{},setAttribute:(k,v)=>attrs.set(k,v)};
   root.setAttribute=(k,v)=>{applies.count++;attrs.set(k,v)};
-  const ctx={document:{documentElement:root,getElementById:()=>null,addEventListener(){}},window:{addEventListener:(k,v)=>events[k]=v},localStorage:{getItem:k=>{attempts.get++;if(failures.read)throw Error('denied');return values.get(k)??null},setItem:(k,v)=>{attempts.set++;if(failures.write)throw Error('quota');values.set(k,v)}}};
+  const ctx={document:{documentElement:root,getElementById:()=>null,querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener:(k,v)=>events[k]=v},localStorage:{getItem:k=>{if(k===key)attempts.get++;if(failures.read)throw Error('denied');return values.get(k)??null},setItem:(k,v)=>{if(k===key)attempts.set++;if(failures.write)throw Error('quota');values.set(k,v)}}};
   ctx.URLSearchParams=URLSearchParams;ctx.location={search,hash};
   vm.runInNewContext(source,ctx);
-  return {ui:ctx.window.workspaceView,root,attrs,values,events,attempts,applies};
+  return {ui:ctx.window.workspaceView,motion:ctx.window.vdMotion,root,attrs,values,events,attempts,applies};
 }
 function assertView(app,layout,flags,label){
   assert.equal(app.root.dataset.workspaceLayout,layout,label+' layout');
@@ -134,4 +134,19 @@ assertView(storage,'side',defaults,'removed storage event');assert.equal(storage
 assert.equal(storage.attempts.set,0,'storage events do not write');
 const embedded=boot(urlBytes,{},'?embedded=1');assert.equal(embedded.ui,undefined);assert.equal(embedded.attrs.size,0);
 assert.equal(embedded.attempts.get,0,'embedded does not read');assert.equal(embedded.attempts.set,0,'embedded does not write');
-console.log('PASS: 256 workspace combinations/URL neutrality/defaults/toggles/layout/persistence/reset/invalid storage/cross-window/blocked storage');
+// Motion switch: its own key, applied before the embedded return, untouched by the view reset.
+const motionKey='video-descriptor:ui:motion';
+const motionDefault=boot();assert.equal(motionDefault.root.dataset.motion,undefined);assert.equal(motionDefault.motion.allowed(),true);
+motionDefault.motion.set(false);assert.equal(motionDefault.root.dataset.motion,'off');
+assert.deepEqual(JSON.parse(motionDefault.values.get(motionKey)),{version:1,enabled:false});
+assert.equal(motionDefault.values.get(key),undefined,'motion does not write workspace preferences');
+motionDefault.ui.reset();assert.equal(motionDefault.root.dataset.motion,'off','view reset keeps motion');
+assert.equal(motionDefault.values.get(motionKey),JSON.stringify({version:1,enabled:false}),'view reset keeps the motion key');
+motionDefault.motion.set(true);assert.equal(motionDefault.root.dataset.motion,undefined);
+for(const [stored,expected] of [[JSON.stringify({version:1,enabled:false}),'off'],['malformed',undefined],[JSON.stringify({version:1,enabled:true}),undefined]]){
+  const values=new Map([[motionKey,stored]]);const root={dataset:{},setAttribute(){}};
+  const ctx={document:{documentElement:root,getElementById:()=>null,querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(){}},localStorage:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)},URLSearchParams,location:{search:'?embedded=1',hash:''}};
+  vm.runInNewContext(source,ctx);assert.equal(root.dataset.motion,expected,'embedded motion '+stored);
+}
+const motionBlocked=boot(undefined,{read:true,write:true});assert.equal(motionBlocked.root.dataset.motion,undefined);motionBlocked.motion.set(false);assert.equal(motionBlocked.root.dataset.motion,undefined,'blocked storage keeps motion on');
+console.log('PASS: 256 workspace combinations/URL neutrality/defaults/toggles/layout/persistence/reset/invalid storage/cross-window/blocked storage; motion switch');

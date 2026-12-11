@@ -219,12 +219,13 @@
   // compute.preparing_device names the device being tried; its phrase opens the rotation and returns every third turn.
   const DEVICE_PHRASES={NPU:'Будим нейропроцессор…',GPU:'Будим видеокарту…',CPU:'Будим процессор…'};
   const FALLBACK_PHRASES={GPU:'Зовём на помощь видеокарту…',CPU:'Зовём на помощь процессор…'};
-  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  // No motion (OS setting or the «Анимации» switch): one constant phrase, the timer still runs.
+  const motionAllowed=()=>window.vdMotion?window.vdMotion.allowed():!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   let loadingSince=0, loadingTimer=0, loadingCalm='', loadingPoll=0, loadingDevice='', loadingFallback=false, loadingTurnFrom=0;
   function loadingElapsed(){return Math.max(0,Math.floor((Date.now()-loadingSince)/1000));}
   function loadingPhrase(){
     const seconds=loadingElapsed();
-    if(reducedMotion?.matches)return LOADING_TEXT+'…';
+    if(!motionAllowed())return LOADING_TEXT+'…';
     if(seconds>=LOADING_CALM_AFTER)return loadingCalm;
     const turn=Math.floor((Date.now()-(loadingTurnFrom||loadingSince))/LOADING_PHRASE_MS);
     const device=loadingDevice&&((loadingFallback&&FALLBACK_PHRASES[loadingDevice])||DEVICE_PHRASES[loadingDevice]);
