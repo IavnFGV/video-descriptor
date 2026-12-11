@@ -265,7 +265,9 @@ summary:focus-visible,.nav-item:focus-visible,.brand:focus-visible,.job:focus-vi
 .desktop-header .sidebar-toggle svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6}
 .desktop-header>p{display:none}
 .desktop-app-caption{margin-left:auto;color:var(--vd-muted);font-size:var(--vd-caption);white-space:nowrap;font-variant-numeric:tabular-nums}
-.desktop-brand{display:inline-flex;flex:none;margin-right:var(--vd-space-2)}
+.desktop-brand{display:inline-flex;flex:none;margin:0 var(--vd-space-2) 0 calc(-1 * var(--vd-space-1));padding:var(--vd-space-1);border:0;border-radius:var(--vd-radius-control);background:transparent;cursor:pointer}
+.desktop-brand:hover:not(:disabled){background:var(--vd-subtle)}.desktop-brand:disabled{cursor:default}
+.desktop-brand:focus-visible{outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
 .desktop-brand rect{fill:var(--vd-accent)}
 .desktop-brand path{fill:none;stroke:var(--vd-inverse)}
 /* Menu titles sit on the content grid: the first title's text aligns with the page edge. */
@@ -336,7 +338,8 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .records-search>.vd-input{padding-left:34px}
 .records-refresh{width:var(--vd-control-height);padding:0}
 .records-refresh>svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.vd-desktop #records-view{max-width:1080px}
+/* The library uses the window width like the other pages; rows keep name left, state and length right. */
+.vd-desktop #records-view{max-width:none}
 .vd-desktop #bootstrap-notice{padding:var(--vd-space-3) var(--vd-space-4);background:var(--vd-warning-bg);border:0}
 /* Readiness is silent when everything works; it speaks only when action is needed. */
 #bootstrap-notice:not([data-state=attention]){display:none}
@@ -375,6 +378,11 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .vd-desktop #diagnostics-view .check{display:grid;grid-template-columns:minmax(170px,1fr) minmax(0,2fr);align-items:start;gap:var(--vd-space-4);padding:var(--vd-space-3) 0}
 .vd-desktop #diagnostics-view .check .vd-status{justify-self:start}
 .vd-desktop #readiness-panel{font-size:var(--vd-label)}
+/* The side panel is narrow: the state sits under its name instead of squeezing into a sliver column. */
+.vd-desktop #readiness-panel .check{grid-template-columns:minmax(0,1fr);gap:var(--vd-space-1);padding:var(--vd-space-2) 0}
+.vd-desktop #readiness-panel .check .vd-status{justify-self:start;max-width:100%;overflow-wrap:normal;word-break:normal}
+.vd-desktop .component-summary-value{display:flex;flex-wrap:wrap;align-items:center;gap:var(--vd-control-gap)}
+.vd-desktop .component-summary-row{align-items:center}
 .vd-desktop footer{display:none}
 /* The document header is short; primary content starts high in the window. */
 .vd-desktop.recording-workspace #workspace{margin:0 0 var(--vd-space-4)}
@@ -441,6 +449,13 @@ html:not([data-workspace-tab=all]) .vd-desktop.recording-workspace.has-recording
 .vd-desktop .check .check-value{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .vd-desktop .check:last-of-type{border-bottom:0}
 .vd-desktop .card>details:first-child{border-top:0;margin-top:0;padding-top:0}
+/* Record tabs fill the window height like the transcript (value from desktop-shell.js; a minimum, never a cap). */
+.vd-desktop.recording-workspace.has-recording :is(#report-editor-card,#source-details,#recording-processing-tab){box-sizing:border-box;min-height:var(--desktop-panel-fill,auto)}
+.vd-desktop.recording-workspace.has-recording #recording-processing-tab{padding:var(--vd-space-4);border:1px solid var(--vd-border);border-radius:var(--vd-desktop-panel-radius);background:var(--vd-surface)}
+.vd-desktop.recording-workspace .processing-empty:not([hidden]){display:flex;align-items:center;justify-content:center;min-height:160px;margin:0;color:var(--vd-muted);text-align:center}
+/* The player needs no «Видео» caption: the controls sit on one quiet line above it (the name stays for screen readers). */
+.vd-desktop.recording-workspace .player-toolbar>strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.vd-desktop.recording-workspace.has-recording .player-toolbar{justify-content:flex-end}
 
 /* Source: design-system/foundation.css */
 /* Shared component set. Bundled last, so role classes win over surface defaults of equal weight.
