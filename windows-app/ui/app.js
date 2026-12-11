@@ -211,9 +211,47 @@
       row.append(name,state,button);return row;
     }));
   }
-  function systemStatus(ready, preparing=false) {
-    $('system-dot').className='dot'+(ready&&!preparing?' good':'');
-    $('system-status').textContent=preparing?'Готовим распознавание…':ready?'Распознавание готово':'Нужна настройка распознавания';
+  // Recognition loading indicator: OpenVINO reports no progress, so a rotating phrase and a timer
+  // show that loading is alive. Add phrases to LOADING_PHRASES; the screen reader hears only LOADING_TEXT.
+  const LOADING_PHRASES=['Разминаем нейроны…','Будим нейропроцессор…','Настраиваем слух…','Прочищаем уши…','Вспоминаем алфавит…','Учим модель слушать…','Наливаем модели кофе…','Раскладываем слова по полочкам…','Протираем микрофон…','Почти проснулись…'];
+  const LOADING_TEXT='Загружаем модель распознавания';
+  const LOADING_PHRASE_MS=3500, LOADING_CALM_AFTER=60;
+  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let loadingSince=0, loadingTimer=0, loadingCalm='', loadingPoll=0;
+  function loadingElapsed(){return Math.max(0,Math.floor((Date.now()-loadingSince)/1000));}
+  function loadingPhrase(){
+    const seconds=loadingElapsed();
+    if(reducedMotion?.matches)return LOADING_TEXT+'…';
+    if(seconds>=LOADING_CALM_AFTER)return loadingCalm;
+    return LOADING_PHRASES[Math.floor((Date.now()-loadingSince)/LOADING_PHRASE_MS)%LOADING_PHRASES.length];
+  }
+  function paintLoading(){
+    const seconds=loadingElapsed(),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),phrase=loadingPhrase();
+    for(const node of document.querySelectorAll('.loading-phrase'))if(node.textContent!==phrase)node.textContent=phrase;
+    for(const node of document.querySelectorAll('.loading-time'))node.textContent=time;
+  }
+  // Starts once per loading; a known backend start time keeps the timer across page reloads.
+  function setLoading(active, since=0, npu=false){
+    loadingCalm=npu?'Первый запуск на нейропроцессоре бывает долгим, это нормально':'Первый запуск модели бывает долгим, это нормально';
+    if(!active){clearInterval(loadingTimer);loadingTimer=0;loadingSince=0;return;}
+    if(since>0)loadingSince=Math.min(Date.now(),since*1000);
+    else if(!loadingSince)loadingSince=Date.now();
+    if(!loadingTimer)loadingTimer=setInterval(paintLoading,1000);
+    paintLoading();
+  }
+  // Builds the indicator once; later polls only repaint the aria-hidden phrase and timer, so the live region stays quiet.
+  function showLoading(target){
+    if(target.querySelector('.loading-phrase'))return;
+    const spoken=document.createElement('span'),phrase=document.createElement('span'),separator=document.createElement('span'),time=document.createElement('span');
+    spoken.className='visually-hidden';spoken.textContent=LOADING_TEXT;
+    phrase.className='loading-phrase';separator.className='loading-separator';separator.textContent=' · ';time.className='loading-time';
+    for(const node of [phrase,separator,time])node.setAttribute('aria-hidden','true');
+    target.replaceChildren(spoken,phrase,separator,time);paintLoading();
+  }
+  function systemStatus(ready, preparing=false, error='') {
+    $('system-dot').className='dot'+(preparing?' loading':ready?' good':'');
+    if(preparing){showLoading($('system-status'));$('system-status').title='';return;}
+    $('system-status').textContent=ready?'Распознавание готово':error?'Не удалось загрузить модель распознавания':'Нужна настройка распознавания';
   }
   async function readiness() {
     try {
@@ -229,11 +267,14 @@
         $('device-status').textContent=c.preparing?'Запускаем распознавание с моделью на диске…':c.error||(chosen?`Выбрано: ${deviceName(c.settings.speech_device)} → ${deviceName(chosen)}. Настройка применяется только к новым заданиям.`:'Распознавание пока не готово. Подробности — в «Диагностике».');
         $('readiness').replaceChildren(...['NPU','GPU','CPU'].map(name=>check(deviceName(name),c.capabilities[name].ready,deviceReason(name))),check('Ollama',d.ollama.ready,d.ollama.ready?'Настроено · без проверки генерации':'Нужна настройка'));
         $('ready-dot').className='dot'+(ready&&d.ffmpeg?' good':'');
-        systemStatus(ready&&d.ffmpeg,c.preparing);
+        setLoading(c.preparing,c.preparing_since,c.settings.speech_device==='NPU'||(c.settings.speech_device==='AUTO'&&c.capabilities.NPU?.available));
+        systemStatus(ready&&d.ffmpeg,c.preparing,c.error);
+        // While loading, re-check sooner than the 15 s cycle so the indicator leaves promptly.
+        clearTimeout(loadingPoll);if(c.preparing)loadingPoll=setTimeout(readiness,5000);
         $('start').disabled=storageLocked||uploading||!ready||!d.ffmpeg||c.preparing||!!c.operation;
         $('start-npu').hidden=!!ready||!chosen;$('start-npu').disabled=c.preparing||!!c.operation;
         $('npu-notice').textContent=ready?'Распознавание готово. Можно добавить запись.':'Подготавливаем распознавание в фоне. Выбранный файл сохраняется.';
-        if(!componentBusy){placeBootstrapNotice(c.preparing?'new':'all');$('bootstrap-notice').dataset.state=ready&&!c.preparing?'ready':'attention';$('bootstrap-message').textContent=c.preparing?'Подготавливаем распознавание…':ready?'Распознавание готово':c.error?'Не удалось подготовить распознавание. Повторите.':'Нужно подготовить распознавание';$('prepare-speech').hidden=!!ready||c.preparing;}
+        if(!componentBusy){placeBootstrapNotice(c.preparing?'new':'all');$('bootstrap-notice').dataset.state=ready&&!c.preparing?'ready':'attention';if(c.preparing)showLoading($('bootstrap-message'));else $('bootstrap-message').textContent=ready?'Распознавание готово':c.error?'Не удалось загрузить модель распознавания':'Нужно подготовить распознавание';$('prepare-speech').hidden=!!ready||c.preparing;}
         $('ai-summary').textContent=(ready?'Распознавание готово. ':'Распознавание требует подготовки. ')+(d.ollama.ready?'Локальный AI подключён. ':'Локальный AI не подключён. ')+(diarizationConfigured?'Разделение по участникам доступно.':'Участники подготавливаются при первом использовании.');
         aiComponents([
           {name:'Распознавание речи',tone:c.preparing?'busy':ready?'ok':'warn',state:c.preparing?'Подготавливается…':ready?'Готово':'Не подготовлено',section:'setup-card',action:ready||c.preparing?'Настроить':'Подготовить',prepare:!ready&&!c.preparing},
@@ -246,12 +287,12 @@
       }
       $('readiness').replaceChildren(check('Распознавание · Intel NPU',d.npu.ready),check('Видео и аудио',!!d.ffmpeg),check('Ollama',d.ollama.ready));
       $('ready-dot').className='dot'+(d.npu.ready&&d.ffmpeg?' good':'');
-      systemStatus(d.npu.ready&&d.ffmpeg);
+      setLoading(false);systemStatus(d.npu.ready&&d.ffmpeg);
       $('start').disabled=storageLocked||uploading||!d.npu.ready||!d.ffmpeg;
       $('start-npu').hidden=d.npu.ready||!d.can_start_npu;
       $('npu-notice').textContent=d.npu.ready?'Модель готова. Можно добавлять запись.':'Нажмите «Подготовить распознавание», если компоненты уже установлены. Модели автоматически не скачиваются.';
       if(!d.npu.ready&&d.npu_startup?.exit_code!==undefined)$('npu-notice').textContent=`Не удалось загрузить модель (код ${d.npu_startup.exit_code}). Подробности в windows-app/runtime/logs/npu.log. Окружение автоматически не переустанавливается.`;
-    } catch(e) { $('system-dot').className='dot';$('system-status').textContent='Нет связи с приложением';$('start').disabled=true;$('device-status').textContent='Не удалось проверить готовность. Обновите диагностику перед запуском.';message('Приложение недоступно: '+e.message,true); }
+    } catch(e) { setLoading(false);$('system-dot').className='dot';$('system-status').textContent='Нет связи с приложением';$('start').disabled=true;$('device-status').textContent='Не удалось проверить готовность. Обновите диагностику перед запуском.';message('Приложение недоступно: '+e.message,true); }
   }
   // Postprocess jobs title the recording as «Конспект · file.mp4»; the list shows the name and the kind separately.
   const recordKinds=['Конспект и перевод','Конспект','Статья','Участники','Перевод'];

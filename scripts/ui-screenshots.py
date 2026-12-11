@@ -1,11 +1,12 @@
 """Fixture screenshots of every desktop screen for visual review.
 
-PYTHONUTF8=1 python scripts/ui-screenshots.py OUTPUT_DIR [--widths 1000 1600] [--pages records workspace]
+PYTHONUTF8=1 python scripts/ui-screenshots.py OUTPUT_DIR [--widths 1000 1600] [--pages records workspace] [--preparing]
 
 Starts the shared server over a temporary workspace with synthetic recordings and
 native fixtures, opens headless Edge and saves full-page PNGs of the library, new
 record, each settings section, diagnostics, the catalogue and each tab of an open
-recording. Writes report.json with horizontal overflow and page errors per shot.
+recording. --preparing shows recognition still loading (header indicator and the
+notice on «Новая запись»). Writes report.json with horizontal overflow and page errors per shot.
 No services, models, user records or network are used; the workspace is deleted.
 """
 import argparse
@@ -101,7 +102,7 @@ def build_workspace(root):
     return 'a' * 32
 
 
-def start_server(root):
+def start_server(root, preparing=False):
     live.active_video = lambda _: False
     serve.start_worker = lambda *_: None
 
@@ -109,6 +110,10 @@ def start_server(root):
         def do_GET(self):
             path = urlsplit(self.path).path
             fixture = native_fixture(path)
+            if fixture is not None and preparing and path == '/api/doctor':
+                fixture['compute'].update(selected=None, preparing=True, preparing_since=time.time() - 24)
+                for cap in fixture['compute']['capabilities'].values():
+                    cap['ready'] = False
             if fixture is not None:
                 return self.json_response(200, fixture)
             name = {'/': 'index.html', '/native.js': 'app.js', '/native.css': 'app.css', '/updates.js': 'updates.js'}.get(path)
@@ -139,6 +144,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[1000, 1600])
+    parser.add_argument('--preparing', action='store_true', help='recognition model still loading')
     parser.add_argument('--pages', nargs='+', help='only these page names (records, new, settings, diagnostics, create, catalogue, workspace)')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -146,7 +152,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='vd-shots-', ignore_cleanup_errors=True) as temporary:
         root = Path(temporary)
         job = build_workspace(root / 'ws')
-        server = start_server(root / 'ws')
+        server = start_server(root / 'ws', args.preparing)
         base = f'http://127.0.0.1:{server.server_port}'
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', 0))

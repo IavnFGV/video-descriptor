@@ -18,6 +18,18 @@
 .desktop-header .system-summary:has(.dot.good),.desktop-header .system-summary:has(.dot.pending){display:none}
 .desktop-header .system-summary:not([hidden])~.desktop-app-caption{margin-left:0}
 .desktop-header .system-summary:is(:has(.dot.good),:has(.dot.pending))~.desktop-app-caption{margin-left:auto}
+/* Recognition loading: calm info tone, rotating phrase truncated with an ellipsis, timer always visible. */
+.desktop-header .system-summary:has(.dot.loading){max-width:min(44ch,45vw);background:var(--vd-info-bg);color:var(--vd-info)}
+.desktop-header #system-status:has(.loading-phrase){display:inline-flex;min-width:0}
+.loading-phrase{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loading-separator{flex:none;white-space:pre}
+.loading-time{flex:none;font-variant-numeric:tabular-nums}
+.dot.loading{animation:vd-loading-pulse 1.6s ease-in-out infinite}
+@keyframes vd-loading-pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.dot.loading{animation:none}}
+@media(max-width:800px){.desktop-header #system-status .loading-phrase,.desktop-header #system-status .loading-separator{display:none}}
+.vd-desktop #bootstrap-notice[data-scope=new]{background:var(--vd-info-bg)}
+#bootstrap-message:has(.loading-phrase){display:flex;min-width:0}
 .desktop-environment-status{display:flex;align-items:center;gap:var(--vd-control-gap);font-size:var(--vd-caption);color:var(--vd-danger)}
 .desktop-command-status{min-width:0;font-size:var(--vd-caption);color:var(--vd-muted);overflow-wrap:anywhere}
 .desktop-command-status:empty{display:none}
