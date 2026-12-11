@@ -88,16 +88,40 @@
     if($('open-connections'))$('open-connections').hidden=true;
     const help=menu('desktop-help-menu',menuDescriptions.help);
     const about=document.createElement('dialog');about.id='desktop-help-dialog';about.className='vd-dialog';about.setAttribute('aria-labelledby','desktop-help-heading');
-    about.innerHTML='<h2 id="desktop-help-heading">Video Descriptor</h2><p>Рабочее пространство записи</p><ol><li>Откройте или добавьте видео или аудио.</li><li>Расшифруйте речь и при необходимости разделите её по участникам.</li><li>Проверьте текст по видео. Нажмите на время для перехода, на карандаш — для правки.</li><li>Скопируйте нужный текст или скачайте TXT, SRT либо VTT рядом с расшифровкой.</li></ol><p>В меню «Вид» включаются конспект, статья и технические сведения. Скрытие не останавливает обработку и не удаляет материалы.</p><p>В редакторе: Ctrl+S — сохранить, Ctrl+Z — отменить. Несохранённые изменения защищены при переходах.</p><p class="desktop-help-version vd-help"></p><div class="vd-actions"><button type="button" class="vd-button">Закрыть</button></div>';
+    about.innerHTML='<h2 id="desktop-help-heading">Video Descriptor</h2><p>Рабочее пространство записи</p><ol><li>Откройте или добавьте видео или аудио.</li><li>Расшифруйте речь и при необходимости разделите её по участникам.</li><li>Проверьте текст по видео. Нажмите на время для перехода, на текст реплики — для правки.</li><li>Скопируйте нужный текст или скачайте TXT, SRT либо VTT рядом с расшифровкой.</li></ol><p>В меню «Вид» включаются конспект, статья и технические сведения. Скрытие не останавливает обработку и не удаляет материалы.</p><p>Сочетания клавиш для воспроизведения и правки — в меню «Справка». Несохранённые изменения защищены при переходах.</p><p class="desktop-help-version vd-help"></p><div class="vd-actions"><button type="button" class="vd-button">Закрыть</button></div>';
     function openAbout(){
       about.querySelector('.desktop-help-version').textContent=versionLabel(environment.health)||'Video Descriptor';
       closeMenus();about.showModal();
     }
     command(help.body,'О приложении и работе с записью',openAbout);
-    const helpAction=command(bar,'Справка',openAbout);helpAction.hidden=true;
+    // One list of keyboard shortcuts; playback.js and speech-edit.js own the behaviour described here.
+    const keys=document.createElement('dialog');keys.id='desktop-shortcuts-dialog';keys.className='vd-dialog';keys.setAttribute('aria-labelledby','desktop-shortcuts-heading');
+    const rows=list=>'<dl class="vd-shortcuts">'+list.map(([combo,text])=>'<dt>'+combo.split(' / ').map(item=>'<kbd>'+item+'</kbd>').join(' / ')+'</dt><dd>'+text+'</dd>').join('')+'</dl>';
+    keys.innerHTML='<h2 id="desktop-shortcuts-heading">Сочетания клавиш</h2>'+
+      '<h3>Воспроизведение</h3><p class="vd-help">Работают и во время набора текста — в реплике или в конспекте. Запятая и точка — это клавиши Б и Ю в русской раскладке.</p>'+
+      rows([['Ctrl+Пробел','пауза или продолжить'],['Ctrl+,','назад на 5 секунд'],['Ctrl+.','вперёд на 5 секунд'],['Ctrl+Shift+Пробел','послушать текущую реплику с начала'],
+        ['Ctrl+Shift+,','медленнее'],['Ctrl+Shift+.','быстрее']])+
+      '<p class="vd-help">Скорость меняется и кнопкой «1×» над видео: от 0,75× до 2×, приложение её запомнит. После паузы видео продолжает на полторы секунды раньше, чтобы не пропустить последние слова.</p>'+
+      '<h3>Правка реплики</h3>'+
+      rows([['Щелчок по тексту','исправить реплику'],['Enter','сохранить и перейти к следующей'],['Shift+Enter','новая строка'],['Ctrl+Enter','сохранить и остаться'],
+        ['Tab / Shift+Tab','следующая или предыдущая реплика'],['↑ / ↓','на краю текста — к соседней реплике'],['Esc','отменить правку'],
+        ['Ctrl+щелчок / Alt+щелчок','слушать с этой реплики'],['Ctrl+Z / Ctrl+Shift+Z','отменить или вернуть сохранённую правку']])+
+      '<h3>Шкала участников</h3>'+
+      rows([['← / →','назад или вперёд на 5 секунд'],['PageDown / PageUp','назад или вперёд на 30 секунд'],['Home / End','к началу или концу записи']])+
+      '<h3>Конспект и статья</h3>'+
+      rows([['Ctrl+S','сохранить'],['Ctrl+Z / Ctrl+Shift+Z','отменить или вернуть']])+
+      '<div class="vd-actions"><button type="button" class="vd-button">Закрыть</button></div>';
+    function openShortcuts(){
+      closeMenus();keys.showModal();
+      // The list is read from the top; focus stays on «Закрыть», Escape closes too.
+      keys.querySelector('button').focus({preventScroll:true});keys.scrollTop=0;
+    }
+    command(help.body,'Сочетания клавиш',openShortcuts).id='desktop-shortcuts-open';
     link(help.body,'Подключение Ollama','ollama');
     link(help.body,'Подключение LM Studio','lmstudio');
-    about.querySelector('button').onclick=()=>about.close();about.addEventListener('close',()=>{(helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();});document.body.append(about);
+    const helpSummary=help.details.querySelector('summary');
+    about.querySelector('button').onclick=()=>about.close();about.addEventListener('close',()=>helpSummary.focus());document.body.append(about);
+    keys.querySelector('button').onclick=()=>keys.close();keys.addEventListener('close',()=>helpSummary.focus());document.body.append(keys);
     // The readiness summary speaks in the header only when something needs attention.
     const summary=document.querySelector('.sidebar .system-summary');if(summary)header.append(summary);
     const caption=document.createElement('span');caption.className='desktop-app-caption';header.append(caption);
@@ -147,7 +171,7 @@
       let returnTo=help.details.querySelector('summary');
       check.addEventListener('click',()=>{returnTo=help.details.querySelector('summary');closeMenus();});
       badge.addEventListener('click',()=>{returnTo=badge;closeMenus();});
-      dialog.addEventListener('close',()=>{(returnTo.checkVisibility()?returnTo:helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();});
+      dialog.addEventListener('close',()=>{(returnTo.checkVisibility()?returnTo:help.details.querySelector('summary')).focus();});
       // Contact the developer: one local zip (problem, question or idea); a release build can also send it on request.
       const report=command(help.body,'Связаться с разработчиком…',()=>{
         closeMenus();reportStatus.textContent='';reportStatus.className='';reportReveal.hidden=true;reportPath=reportArchive='';
@@ -216,16 +240,13 @@
         catch(error){reportStatus.className='vd-error';reportStatus.textContent=error.message;}
       });
       $('support-close').addEventListener('click',()=>reportDialog.close());
-      reportDialog.addEventListener('close',()=>{(help.details.hidden?helpAction:help.details.querySelector('summary')).focus();});
+      reportDialog.addEventListener('close',()=>{help.details.querySelector('summary').focus();});
     }
     shellEnvironment.subscribe(value=>{
       if(value.kind!=='unavailable'&&connection.contains(document.activeElement))file.details.querySelector('summary').focus();
       connection.hidden=value.kind!=='unavailable';retry.disabled=value.kind==='pending';
       connectionText.textContent=value.kind==='unavailable'?'Приложение недоступно.':'';
-      const helpFocused=help.details.contains(document.activeElement)||document.activeElement===helpAction;
       bar.hidden=value.kind==='offline';
-      help.details.hidden=confirmedKind!=='windows';helpAction.hidden=confirmedKind==='windows';
-      if(helpFocused&&!document.activeElement.checkVisibility())(helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();
       caption.textContent=value.health?.version?'v'+value.health.version:'';caption.title=versionLabel(value.health)||'Video Descriptor';
       for(const a of document.querySelectorAll('[data-desktop-command]')){
         const href=route(a.dataset.desktopCommand);
@@ -243,6 +264,7 @@
         if(commandsMounted){$('stop').disabled=true;$('updates-check').disabled=true;}
       }
       if(commandsMounted){for(const id of ['stop','updates-check','support-report-open'])$(id).hidden=confirmedKind!=='windows';}
+      if(help.details.contains(document.activeElement)&&!document.activeElement.checkVisibility())help.details.querySelector('summary').focus();
     });
     window.addEventListener('pageshow',event=>{if(event.persisted)readEnvironment(true);});
     // One View controller and one persisted preference structure, not a second menu.
@@ -262,8 +284,8 @@
     bar.addEventListener('toggle',event=>{if(event.target.open)closeMenus(event.target);},true);
     bar.addEventListener('keydown',event=>{
       if(event.key==='Escape'){const active=event.target.closest('details');if(active){active.open=false;active.querySelector('summary').focus();event.preventDefault();}}
-      if(['ArrowLeft','ArrowRight'].includes(event.key)&&(event.target.tagName==='SUMMARY'||event.target===helpAction)){
-        const entries=[...bar.querySelectorAll(':scope>details:not([hidden])>summary,:scope>button:not([hidden])')],i=entries.indexOf(event.target),next=entries[(i+(event.key==='ArrowRight'?1:entries.length-1))%entries.length];
+      if(['ArrowLeft','ArrowRight'].includes(event.key)&&event.target.tagName==='SUMMARY'){
+        const entries=[...bar.querySelectorAll(':scope>details:not([hidden])>summary')],i=entries.indexOf(event.target),next=entries[(i+(event.key==='ArrowRight'?1:entries.length-1))%entries.length];
         closeMenus();next.focus();event.preventDefault();
       }
     });

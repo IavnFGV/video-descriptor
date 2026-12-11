@@ -15,6 +15,10 @@
 .vd-progress{width:100%;height:8px;accent-color:var(--vd-accent)}
 .vd-dialog{width:min(var(--vd-dialog-width),calc(100% - 2 * var(--vd-space-4)));max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:var(--vd-space-6);border:1px solid var(--vd-border);border-radius:var(--vd-radius-dialog);box-shadow:var(--vd-shadow-dialog);font:var(--vd-body)/1.5 var(--vd-font);color:var(--vd-text);background:var(--vd-surface)}
 .vd-dialog::backdrop{background:var(--vd-backdrop)}
+/* Keyboard shortcut list in the help dialog: combination on the left, its meaning on the right. */
+.vd-shortcuts{display:grid;grid-template-columns:minmax(min(13rem,45%),max-content) 1fr;gap:var(--vd-space-2) var(--vd-space-4);margin:0 0 var(--vd-space-4)}
+.vd-shortcuts dd{margin:0}
+.vd-shortcuts kbd{padding:0 var(--vd-space-1);border:1px solid var(--vd-border-strong);border-radius:var(--vd-radius-control);background:var(--vd-subtle);font:inherit;font-size:var(--vd-label);white-space:nowrap}
 .vd-actions{display:flex;align-items:center;gap:var(--vd-control-gap);flex-wrap:wrap}
 .vd-button:focus-visible,.vd-link:focus-visible,.vd-input:focus-visible,.vd-select:focus-visible,.vd-textarea:focus-visible{outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
 @media(prefers-reduced-motion:reduce){.vd-button{transition:none}}

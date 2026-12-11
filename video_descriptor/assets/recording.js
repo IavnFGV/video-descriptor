@@ -346,10 +346,17 @@
   try{if(localStorage.getItem('vd-recording-link')==='false')link.checked=false;}catch(_error){}
   resume.onclick=()=>{paused=false;resume.hidden=true;currentTimeKey='';sync(true);};
   function scrollInside(container,node){const a=container.getBoundingClientRect(),b=node.getBoundingClientRect();container.scrollTop+=b.top-a.top-24;}
+  function replyAt(time){return snapshot?snapshot.speech.findIndex((row,i)=>row.start<=time&&(row.end>=time||row.end<0&&(snapshot.speech[i+1]?.start??Infinity)>time)):-1;}
+  // Between replies the playhead belongs to the reply that started last.
+  function replyIndexAt(time){
+    const index=replyAt(time);if(index>=0||!snapshot)return index;
+    let last=-1;snapshot.speech.forEach((row,i)=>{if(row.start>=0&&row.start<=time&&(last<0||row.start>=snapshot.speech[last].start))last=i;});
+    return last;
+  }
   function sync(force=false){
     if(!snapshot)return;
     const time=player.currentTime;
-    const index=snapshot.speech.findIndex((row,i)=>row.start<=time&&(row.end>=time||row.end<0&&(snapshot.speech[i+1]?.start??Infinity)>time));
+    const index=replyAt(time);
     const frame=$('report-editor'),doc=frame.contentDocument;
     let target=null;
     if(doc){for(const heading of doc.querySelectorAll('#personal-preview [data-note-time]')){if(Number(heading.dataset.noteTime)<=time&&(!target||Number(heading.dataset.noteTime)>=Number(target.dataset.noteTime)))target=heading;}}
@@ -630,7 +637,7 @@
   }
   $('recording-diarize').onclick=()=>action('diarize');$('recording-translate').onclick=()=>action('translate');
   $('recording-stop').onclick=async()=>{try{const response=await fetch('/api/native/cancel?id='+encodeURIComponent(data?.active_job?.id||job.id),{method:'POST',headers:{'X-App-Instance':window.recordingUI.instance}});const value=await response.json();if(!response.ok)throw Error(value.error);notice.textContent='Останавливаем. Готовые результаты сохранятся.';window.recordingSelection.refresh();library();}catch(error){notice.textContent=error.message;}};
-  window.recordingUI={seek,sync,selectMaterial,linked:()=>link.checked&&!paused,pauseLink,restoreChoices:paint,postprocess,native:false,instance:null,
+  window.recordingUI={seek,sync,replyIndexAt,replyStart:index=>snapshot?.speech?.[index]?.start,selectMaterial,linked:()=>link.checked&&!paused,pauseLink,restoreChoices:paint,postprocess,native:false,instance:null,
     applyRoute(params){const kind=params.get('material');if(['notes','article'].includes(kind))selectMaterial(kind,false);paint();if(params.get('report'))library();}};
   let nativeEnvironmentApplied=false;
   window.desktopShellEnvironment.subscribe(({kind,health:value})=>{
