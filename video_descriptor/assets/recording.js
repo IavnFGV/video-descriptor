@@ -369,6 +369,62 @@
     if(!player.readyState){player.addEventListener('loadedmetadata',move,{once:true});player.preload='auto';player.load();}else move();
   }
   player.addEventListener('timeupdate',()=>sync());
+  // Speaker timeline under the video: one coloured band per reply, the playhead, click or keys to seek.
+  // Only genuine model times are drawn; a reply without a valid end is a thin tick at its start.
+  const timeline=document.createElement('div');timeline.id='speaker-timeline';timeline.className='speaker-timeline';timeline.hidden=true;
+  timeline.setAttribute('role','slider');timeline.tabIndex=0;timeline.setAttribute('aria-label','Шкала участников: перейти к моменту записи');
+  timeline.setAttribute('aria-valuemin','0');
+  const svgNS='http://www.w3.org/2000/svg',track=document.createElementNS(svgNS,'svg'),bands=document.createElementNS(svgNS,'g'),head=document.createElement('span');
+  track.setAttribute('viewBox','0 0 1000 1');track.setAttribute('preserveAspectRatio','none');track.setAttribute('aria-hidden','true');track.append(bands);
+  head.className='speaker-timeline-head';head.setAttribute('aria-hidden','true');
+  const legend=document.createElement('div');legend.className='speaker-timeline-legend';legend.hidden=true;
+  timeline.append(track,head);player.after(timeline,legend);
+  let timelineKey='',timelineLength=0;
+  const clockText=s=>{s=Math.max(0,Math.floor(s));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');};
+  function timelineDuration(){
+    // The media length is the seek range; transcript times are only a fallback before metadata loads.
+    if(Number.isFinite(player.duration)&&player.duration>0)return player.duration;
+    const rows=snapshot?.speech||[];
+    return Math.max(snapshot?.duration||0,...rows.map(row=>Math.max(row.start||0,row.end>0?row.end:0)));
+  }
+  function paintTimeline(){
+    const rows=(snapshot?.speech||[]).filter(row=>Number.isFinite(row.start)&&row.start>=0),length=timelineDuration();
+    const key=JSON.stringify([rows.map(row=>[row.start,row.end,row.speaker]),snapshot?.speaker_names,length]);
+    if(key===timelineKey)return paintHead();timelineKey=key;timelineLength=length;
+    timeline.hidden=!rows.length||!(length>0);legend.hidden=timeline.hidden;
+    if(timeline.hidden)return;
+    const tones=window.speakerTones(snapshot),scale=1000/length;
+    bands.replaceChildren(...rows.map(row=>{
+      const rect=document.createElementNS(svgNS,'rect'),valid=Number.isFinite(row.end)&&row.end>row.start;
+      rect.setAttribute('x',String(row.start*scale));rect.setAttribute('y','0');rect.setAttribute('height','1');
+      rect.setAttribute('width',String(Math.max(valid?(row.end-row.start)*scale:0,1.5)));
+      rect.setAttribute('class','tone-'+(tones.get(row.speaker)||0));return rect;
+    }));
+    const names=snapshot?.speaker_names||{};
+    legend.replaceChildren(...[...tones].map(([id,tone])=>{const item=document.createElement('span');item.className='tone-'+tone;item.textContent=names[id]||id;return item;}));
+    legend.hidden=!tones.size;
+    timeline.setAttribute('aria-valuemax',String(Math.round(length)));
+    paintHead();
+  }
+  function paintHead(){
+    if(timeline.hidden||!(timelineLength>0))return;
+    const time=Math.min(player.currentTime||0,timelineLength);
+    head.style.left=(100*time/timelineLength)+'%';
+    timeline.setAttribute('aria-valuenow',String(Math.round(time)));timeline.setAttribute('aria-valuetext',clockText(time));
+  }
+  timeline.addEventListener('click',event=>{
+    const box=track.getBoundingClientRect();if(!(timelineLength>0)||!box.width)return;
+    seek(Math.max(0,Math.min(1,(event.clientX-box.left)/box.width))*timelineLength);
+  });
+  timeline.addEventListener('keydown',event=>{
+    const step={ArrowLeft:-5,ArrowRight:5,PageDown:-30,PageUp:30}[event.key];
+    if(step!==undefined){event.preventDefault();seek(Math.max(0,Math.min(timelineLength,(player.currentTime||0)+step)));}
+    else if(event.key==='Home'){event.preventDefault();seek(0);}
+    else if(event.key==='End'){event.preventDefault();seek(timelineLength);}
+  });
+  player.addEventListener('timeupdate',paintHead);
+  player.addEventListener('loadedmetadata',()=>{timelineKey='';paintTimeline();});
+  player.addEventListener('seeked',paintHead);
   let previewObserver=null;
   $('report-editor').addEventListener('load',()=>{
     previewObserver?.disconnect();currentTimeKey='';sync(true);
@@ -473,7 +529,7 @@
   for(const kind of ['notes','article'])$('open-recording-'+kind).onclick=()=>$(kind==='notes'?'recording-notes':'recording-article').onchange();
   document.addEventListener('recording-report-deleted',()=>{selectedReports[activeReportKind]=null;libraryKey='';library();});
   document.addEventListener('recording-snapshot',event=>{
-    const changed=snapshot?.folder!==event.detail.snapshot.folder;snapshot=event.detail.snapshot;job=event.detail.job;
+    const changed=snapshot?.folder!==event.detail.snapshot.folder;snapshot=event.detail.snapshot;job=event.detail.job;paintTimeline();
     if(speechSettings.parentElement!==workspace)workspace.append(speechSettings);
     document.body.dataset.workspaceSpeechReady=String(Boolean(snapshot.has_ready_transcript));
     jobError.hidden=job?.status!=='error';
