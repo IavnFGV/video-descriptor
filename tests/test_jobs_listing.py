@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from video_descriptor.serve import list_jobs
 
@@ -47,7 +48,7 @@ def test_thumbnail_is_cached_and_failure_is_remembered(tmp_path, monkeypatch):
         calls.append(command)
         if command[command.index('-ss') + 1] != '0.0':
             raise RuntimeError('seek past end')
-        open(command[-1], 'wb').write(b'jpeg')
+        Path(command[-1]).write_bytes(b'jpeg')
         return ''
     monkeypatch.setattr(media, 'run', fake_run)
     image = thumbnails.thumbnail(tmp_path, ident)

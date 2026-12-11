@@ -25,7 +25,7 @@ def thumbnail(root: Path, job_id: str) -> Path | None:
     folder = jobs_dir(root) / job_id
     job = read_json(folder / "job.json")
     if not isinstance(job, dict):
-        raise ValueError("Задание не найдено")
+        raise ValueError("Задание не найдено")  # noqa: TRY004 - a missing job is a lookup error for the API
     if not job.get("video") or Path(job["video"]).suffix.lower() in AUDIO:
         return None
     video = Path(job["video"])
