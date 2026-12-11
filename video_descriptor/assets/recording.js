@@ -338,9 +338,25 @@
   let paused=false, currentTimeKey='', libraryKey='', statusKey='';
   const link=$('playback-link'),resume=$('resume-playback-link');
   $('expand-player').onclick=()=>window.workspaceView.setLayout(document.documentElement.dataset.workspaceLayout==='stacked'?'side':'stacked');
-  function pauseLink(){if(link.checked){paused=true;resume.hidden=false;}}
+  // «Вернуться к текущему моменту»: only while playing, after following was paused by hand, and only while the
+  // current reply is out of view. Scrolling the list back to it hides the button and resumes following.
+  let currentIndex=-1;
+  function currentReplyVisible(){
+    const feed=$('speech-feed'),row=feed.querySelector('[data-speech-index="'+currentIndex+'"]');
+    if(!row||!feed.checkVisibility())return null;
+    const a=feed.getBoundingClientRect(),b=row.getBoundingClientRect();
+    return b.bottom>a.top+8&&b.top<a.bottom-8;
+  }
+  function updateResume(){
+    resume.hidden=!paused||currentReplyVisible()===true||player.paused||player.ended;
+  }
+  function pauseLink(){if(link.checked){paused=true;updateResume();}}
   $('speech-feed').addEventListener('wheel',pauseLink,{passive:true});
   $('speech-feed').addEventListener('touchmove',pauseLink,{passive:true});
+  // Dragging the scrollbar is a manual scroll too; the scroll event alone cannot tell it from following.
+  $('speech-feed').addEventListener('pointerdown',event=>{const feed=$('speech-feed');if(event.target===feed&&event.offsetX>feed.clientWidth)pauseLink();});
+  $('speech-feed').addEventListener('scroll',()=>{if(paused&&currentReplyVisible()===true)paused=false;updateResume();},{passive:true});
+  for(const type of ['play','pause','ended'])player.addEventListener(type,updateResume);
   $('speech-feed').addEventListener('keydown',event=>{if(['PageDown','PageUp','ArrowDown','ArrowUp','Home','End',' '].includes(event.key))pauseLink();});
   link.onchange=()=>{paused=false;resume.hidden=true;try{localStorage.setItem('vd-recording-link',String(link.checked));}catch(_error){}currentTimeKey='';sync(true);};
   try{if(localStorage.getItem('vd-recording-link')==='false')link.checked=false;}catch(_error){}
@@ -364,11 +380,13 @@
     let target=null;
     if(doc){for(const heading of doc.querySelectorAll('#personal-preview [data-note-time]')){if(Number(heading.dataset.noteTime)<=time&&(!target||Number(heading.dataset.noteTime)>=Number(target.dataset.noteTime)))target=heading;}}
     const key=index+'|'+target?.id+'|'+doc?.URL;
+    currentIndex=index;
     if(!force&&key===currentTimeKey)return;currentTimeKey=key;
     // Unresolved intervals are interleaved, so replies are located by their own index.
     for(const row of $('speech-feed').querySelectorAll('[data-speech-index]'))row.classList.toggle('active',Number(row.dataset.speechIndex)===index);
     doc?.querySelectorAll('.current-note').forEach(node=>node.classList.remove('current-note'));
     target?.classList.add('current-note');
+    updateResume();
     if(!link.checked||paused)return;
     const row=$('speech-feed').querySelector('[data-speech-index="'+index+'"]');if(row)scrollInside($('speech-feed'),row);
     if(target){const fold=target.closest('details');if(fold)fold.open=true;const preview=doc.getElementById('personal-preview');if(preview)scrollInside(preview,target);}

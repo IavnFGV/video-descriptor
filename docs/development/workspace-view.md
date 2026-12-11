@@ -45,7 +45,9 @@ not hidden by the participant toggle, avoiding its blur/save behavior.
 
 `workspace-view.js` loads synchronously in the `/create` head, before the workspace
 renders. `localStorage['video-descriptor:ui:workspace']` contains version 1, `layout`
-(`side`/`stacked`) and boolean `panels`. It follows existing global UI preference
+(`side`/`stacked`), `display` (`replies`/`paragraphs`), `textSize` (`normal`/`large`) and boolean `panels`.
+The last two options of the transcript are presentation only (`data-transcript-display`, `data-transcript-size`
+on the root); older stored values without them use the defaults. It follows existing global UI preference
 conventions and is scoped to WebView2/browser origin/profile, not recording folders.
 It is not shared automatically between distinct ports or browser profiles.
 Unknown versions use defaults; invalid fields are ignored; blocked storage falls
