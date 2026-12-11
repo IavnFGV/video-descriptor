@@ -47,6 +47,12 @@
 `report-embed.js` пишет высоту тела в `--frame-fit` у `#report-editor` и высоту окна в
 `--host-h`; внутренние ограничения не используют vh рамки. `resize:vertical` сохранён.
 Текущий раздел (`.current-note`) отмечен полосой акцента слева, без рамки вокруг.
+`#download-docx` («Word (.docx)») и `#download-pdf` («PDF») добавляются в то же
+меню при загрузке редактора, в том числе у старых встроенных отчётов. Word
+доступен через HTTP(S). Оба пункта экспортируют текущий текст и возвращают фокус
+к кнопке меню; не меняют ревизию, Undo или состояние несохранённых правок.
+Печатная копия показывает только материал, включая таймкоды как текст. См.
+[HTTP и WebView2](../docs/architecture-windows.md#экспорт-конспекта-и-статьи-в-word-и-pdf).
 «Оригинальный ответ модели» (`#recording-original-response`) — первый пункт меню «⋯»
 версии материала, над «Удалить версию…»; `#recording-notes-actions` скрыт.
 
@@ -592,7 +598,7 @@ Checkbox меню «Вид» возвращает совместимый реж�
 | Вспомогательные параметры | GET/POST `/api/prompts` `{task,text}`; POST `/api/thinking?folder=` | промпты и thinking применяются к следующим запросам, не текущему |
 | Удаление | POST `/api/delete-version`, `/api/delete-notes` | подтверждение, busy запрет, исходный файл и другие версии сохраняются |
 | Редактор notes | относительные GET/POST `editor.json` `{text,revision}` и `title.json` `{title}` | edit conflict, notes.user.md, Ctrl+S, draft key/recovery, beforeunload и `notesEditorDirty`, сохранение не равно скачивание |
-| Export | `/api/subtitles?folder=&language=original|ru&format=srt|vtt`; `/api/transcript-text?folder=`; construction-download; Markdown Blob из editor | actual MIME/filename, язык, revision, таймкоды и id; неизвестный end_ts=-1 не выдумывать |
+| Export | `/api/subtitles?folder=&language=original|ru&format=srt|vtt`; `/api/transcript-text?folder=`; construction-download; Markdown/HTML Blob, `/api/notes-export/docx`, печать PDF | Экспорт материала не сохраняет редактор; неизвестный end_ts=-1 не выдумывать |
 
 ## Движение и переключатель «Анимации» — 11.12.2026
 

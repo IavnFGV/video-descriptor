@@ -416,6 +416,10 @@ def make_handler(value, instance, updates=None):
             return super().do_GET()
 
         def do_POST(self):
+            if urlsplit(self.path).path == '/api/native/notes-pdf':
+                return self.record_notes_pdf()
+            if urlsplit(self.path).path == '/api/notes-export/docx':
+                return super().do_POST()
             if urlsplit(self.path).path == '/api/native/notification-settings':
                 return self.save_notification_settings()
             # Update requests never take device/job locks or wait for GitHub.
@@ -437,6 +441,28 @@ def make_handler(value, instance, updates=None):
                 with manager._lock:
                     return self.handle_post()
             return self.handle_post()
+
+        def record_notes_pdf(self):
+            if self.headers.get('X-App-Instance') != instance or self.headers.get('Origin'):
+                self.close_connection = True
+                return self.json_response(403, {'error': 'Откройте приложение заново'})
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+                if (not 0 < length <= 128 or self.headers.get('Transfer-Encoding')
+                        or self.headers.get_content_type() != 'application/json'):
+                    raise ValueError()
+                data = json.loads(self.rfile.read(length))
+                operation = data.get('operation')
+                outcome = data.get('outcome')
+                if (not isinstance(operation, str) or len(operation) != 32
+                        or any(char not in '0123456789abcdef' for char in operation)
+                        or outcome not in ('running', 'done', 'cancelled', 'error')):
+                    raise ValueError()
+            except (ValueError, AttributeError):
+                self.close_connection = True
+                return self.json_response(400, {'error': 'Не удалось прочитать состояние экспорта'})
+            record('notes_pdf_export', operation_id=operation, stage='export', status=outcome)
+            return self.json_response(200, {'recorded': True})
 
         def save_notification_settings(self):
             if self.headers.get('X-App-Instance') != instance:

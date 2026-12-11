@@ -17,7 +17,6 @@ import sys
 import tempfile
 import threading
 import time
-from contextlib import suppress
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -142,6 +141,8 @@ def start_server(root, preparing=False):
 
         def do_POST(self):
             # Screens are only looked at; mutations are refused without touching files.
+            if urlsplit(self.path).path == '/api/notes-export/docx':
+                return super().do_POST()
             return self.json_response(409, {'error': 'Скриншоты: изменения отключены'})
 
         def log_message(self, format, *args):
@@ -151,6 +152,25 @@ def start_server(root, preparing=False):
     server.handle_error = lambda *_: None  # the browser aborts media requests on navigation
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
+
+
+def close_edge(child, c):
+    if c is not None:
+        # Close the temporary profile and child processes before teardown.
+        try:
+            c.call('Browser.close')
+        except OSError:
+            pass
+        finally:
+            c.sock.close()
+    try:
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        # Edge can wait on a renderer even after the browser is told to close.
+        # Scope the fallback to this fixture's process tree, never the user's browser.
+        subprocess.run(['taskkill', '/PID', str(child.pid), '/T', '/F'], timeout=20,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        child.wait(timeout=20)
 
 
 def main():
@@ -172,7 +192,7 @@ def main():
             debug = probe.getsockname()[1]
         child = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
                                   f'--user-data-dir={root / "edge"}', f'--remote-debugging-port={debug}', 'about:blank'],
-                                 creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                  creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         c = None
         try:
             tabs = wait_for(lambda: json.loads(read_http(f'http://127.0.0.1:{debug}/json/list')), timeout=30)
@@ -185,6 +205,7 @@ def main():
                      ('catalogue', '/output/', None),
                      ('project', f'/project?id={PROJECT}', None), ('project-new', '/project', None),
                      ('project-part', '/create?job=' + '2' * 32, None),
+                     ('article-export', '/create?job=' + 'c' * 32 + '&material=article', None),
                      ('workspace', f'/create?job={job}', '#workspace-tabs [role=tab]')]
             pages = [page for page in pages if not args.pages or page[0] in args.pages]
             for width in args.widths:
@@ -211,9 +232,18 @@ def main():
                             document.querySelector('#find-replacement').value='график'})()''')
                         time.sleep(0.5)
                         shot(c, args.output, f'{name}-find-{width}', report, width, 'Найти и заменить')
+                    if name in ('workspace', 'article-export'):
+                        c.click('#workspace-tab-' + ('notes' if name == 'workspace' else 'article'))
+                        wait_for(lambda: c.evaluate("!!document.querySelector('#report-editor')?.contentDocument?.querySelector('#download-docx')"), timeout=10)
+                        c.evaluate("document.querySelector('#report-editor').contentDocument.querySelector('.notes-export').open = true")
+                        time.sleep(0.5)
+                        shot(c, args.output, f'{name}-menu-{width}', report, width, 'Экспорт')
         finally:
-            stop_edge(child, c)
-            server.shutdown()
+            try:
+                close_edge(child, c)
+            finally:
+                server.shutdown()
+                server.server_close()
     (args.output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
     problems = {name: value for name, value in report.items() if value['overflow'] or value['errors']}
     sys.stdout.buffer.write((json.dumps({'shots': len(report), 'problems': problems}, ensure_ascii=False, indent=1) + '\n').encode())
@@ -221,21 +251,6 @@ def main():
 
 def metrics(c, width, height):
     c.call('Emulation.setDeviceMetricsOverride', width=width, height=height, deviceScaleFactor=1, mobile=False)
-
-
-def stop_edge(child, c):
-    if c:
-        with suppress(OSError, RuntimeError):
-            c.call('Browser.close')
-        c.sock.close()
-    else:
-        child.kill()
-    try:
-        child.wait(5)
-    except subprocess.TimeoutExpired:
-        child.kill()
-        with suppress(subprocess.TimeoutExpired):
-            child.wait(10)
 
 
 def shot(c, output, name, report, width, label=''):

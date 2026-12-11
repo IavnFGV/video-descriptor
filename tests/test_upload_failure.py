@@ -66,6 +66,35 @@ def test_upload_failure_is_recorded_without_file_name_and_needs_instance(tmp_pat
     assert describe(failed[0]).startswith('Копирование файла прервано')
 
 
+def test_native_pdf_audit_records_only_correlated_status(tmp_path, monkeypatch):
+    events = tmp_path / 'events.jsonl'
+    monkeypatch.setenv('VIDEO_DESCRIPTOR_EVENTS', str(events))
+    server, _ = native_server(tmp_path, monkeypatch)
+    operation = 'a' * 32
+    with server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        base = f'http://127.0.0.1:{server.server_port}'
+        url = base + '/api/native/notes-pdf'
+        try:
+            data = {'operation': operation, 'outcome': 'running'}
+            assert requests.post(url, json=data, timeout=3).status_code == 403
+            headers = {'X-App-Instance': 'instance'}
+            assert requests.post(url, json=data, headers={**headers, 'Origin': base}, timeout=3).status_code == 403
+            assert requests.post(url, json={**data, 'outcome': 'invalid'}, headers=headers, timeout=3).status_code == 400
+            for outcome in ('running', 'cancelled'):
+                assert requests.post(url, json={**data, 'outcome': outcome, 'path': 'PRIVATE.pdf'},
+                                     headers=headers, timeout=3).status_code == 200
+        finally:
+            server.shutdown()
+            thread.join()
+    log = events.read_text(encoding='utf-8')
+    assert 'PRIVATE.pdf' not in log
+    pdf = [e for e in map(json.loads, log.splitlines()) if e['action'] == 'notes_pdf_export']
+    assert [(e['operation_id'], e['stage'], e['status']) for e in pdf] == [
+        (operation, 'export', 'running'), (operation, 'export', 'cancelled')]
+
+
 def test_upload_ui_explains_changed_file_and_diagnostics_shows_progress():
     script = (ROOT / 'windows-app/ui/app.js').read_text(encoding='utf-8')
     page = (ROOT / 'windows-app/ui/index.html').read_text(encoding='utf-8')

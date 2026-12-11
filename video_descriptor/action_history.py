@@ -102,6 +102,7 @@ def describe(event):
     labels['speech_progress_save_failed'] = 'Индикатор прогресса временно недоступен'
     labels['speech_result_save_failed'] = 'Не удалось сохранить результат распознавания'
     labels['upload_failed'] = 'Копирование файла прервано'
+    labels['notes_pdf_export'] = 'Экспорт материала в PDF'
     labels.update(project_created='Проект создан', project_changed='Проект изменён', project_deleted='Проект удалён')
     values = [labels.get(event['action'], event['action'])]
     for key in ('route', 'result_kind', 'stage', 'task', 'component', 'model', 'status', 'reason'):

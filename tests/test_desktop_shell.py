@@ -77,12 +77,24 @@ def test_health_monitoring_and_active_job_protection_are_preserved():
 
 def test_webview_security_restrictions_are_preserved():
     text = host_source()
-    for setting in ('AreHostObjectsAllowed = false', 'IsWebMessageEnabled = false', 'AreDevToolsEnabled = false',
+    for setting in ('AreHostObjectsAllowed = false', 'AreDevToolsEnabled = false',
                     'AreBrowserAcceleratorKeysEnabled = false', 'AreDefaultContextMenusEnabled = false'):
         assert setting in text
     assert 'CoreWebView2PermissionState.Deny' in text
     assert 'AddHostObjectToScript' not in text
     assert 'PostWebMessageAsJson' not in text
+
+
+def test_native_pdf_command_only_accepts_current_workspace_page():
+    text = host_source()
+    assert 'IsWebMessageEnabled = true' in text and 'core.WebMessageReceived +=' in text
+    assert 'FrameCreated +=' not in text  # No subscription to messages from subframes.
+    assert '!Allowed(message.Source, (string)owner["url"])' in text
+    assert 'message.Source != core.Source' in text
+    assert 'new Uri(message.Source).AbsolutePath != "/create"' in text
+    assert r'message.WebMessageAsJson != "\"notes-pdf\""' in text
+    assert 'dialog.ShowDialog(this) != DialogResult.OK' in text
+    assert 'core.PrintToPdfAsync(dialog.FileName, settings)' in text
 
 
 def test_desktop_smoke_contracts_are_preserved():
