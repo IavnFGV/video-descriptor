@@ -150,6 +150,25 @@ def start_server(root, preparing=False):
     return server
 
 
+def close_edge(child, c):
+    if c is not None:
+        # Close the temporary profile and child processes before teardown.
+        try:
+            c.call('Browser.close')
+        except OSError:
+            pass
+        finally:
+            c.sock.close()
+    try:
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        # Edge can wait on a renderer even after the browser is told to close.
+        # Scope the fallback to this fixture's process tree, never the user's browser.
+        subprocess.run(['taskkill', '/PID', str(child.pid), '/T', '/F'], timeout=20,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        child.wait(timeout=20)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
@@ -169,7 +188,8 @@ def main():
             debug = probe.getsockname()[1]
         child = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
                                   f'--user-data-dir={root / "edge"}', f'--remote-debugging-port={debug}', 'about:blank'],
-                                 creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                  creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        c = None
         try:
             tabs = wait_for(lambda: json.loads(read_http(f'http://127.0.0.1:{debug}/json/list')), timeout=30)
             c = CDP(next(t for t in tabs if t.get('type') == 'page')['webSocketDebuggerUrl'])
@@ -210,9 +230,11 @@ def main():
                         time.sleep(0.5)
                         shot(c, args.output, f'{name}-menu-{width}', report, width, 'Экспорт')
         finally:
-            child.kill()
-            child.wait(10)
-            server.shutdown()
+            try:
+                close_edge(child, c)
+            finally:
+                server.shutdown()
+                server.server_close()
     (args.output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
     problems = {name: value for name, value in report.items() if value['overflow'] or value['errors']}
     sys.stdout.buffer.write((json.dumps({'shots': len(report), 'problems': problems}, ensure_ascii=False, indent=1) + '\n').encode())

@@ -31,7 +31,8 @@ def test_export_menu_uses_unsaved_text_for_notes_and_article(tmp_path, monkeypat
     try:
         with subprocess.Popen([str(EDGE), '--headless=new', '--disable-gpu', '--no-first-run',
                                f'--user-data-dir={tmp_path / "edge"}', f'--remote-debugging-port={debug}', 'about:blank'],
-                              creationflags=0x08000000) as process:
+                              creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            c = None
             try:
                 targets = shots.wait_for(lambda: json.loads(shots.read_http(f'http://127.0.0.1:{debug}/json/list')), timeout=20)
                 c = shots.CDP(next(t for t in targets if t['type'] == 'page')['webSocketDebuggerUrl'])
@@ -45,8 +46,7 @@ def test_export_menu_uses_unsaved_text_for_notes_and_article(tmp_path, monkeypat
                 shots.metrics(c, 1440, 900)
                 check_menu(c, shots.wait_for, server.server_port, tmp_path)
             finally:
-                process.kill()
-                process.wait(timeout=10)
+                shots.close_edge(process, c)
     finally:
         server.shutdown()
         server.server_close()
@@ -60,8 +60,9 @@ def check_menu(c, wait_for, port, tmp_path):
         saved = tmp_path / 'workspace' / 'output' / folder / 'notes.user.md'
         original = saved.read_bytes()
         c.call('Page.navigate', url=f'http://127.0.0.1:{port}/create?job={job * 32}&material={kind}')
-        wait_for(lambda kind=kind: c.evaluate('!!document.querySelector("#workspace-tab-' + kind + '")?.checkVisibility()'), timeout=15)
-        c.click('#workspace-tab-' + kind)
+        ready = f'''new URLSearchParams(location.search).get('job') === {json.dumps(job * 32)}
+            && document.querySelector('#workspace-tab-{kind}')?.getAttribute('aria-selected') === 'true' '''
+        wait_for(lambda ready=ready: c.evaluate(ready), timeout=20)
         c.evaluate('window.ed = () => document.querySelector("#report-editor")?.contentDocument')
         wait_for(lambda: c.evaluate('!!ed()?.querySelector("#personal-preview")?.textContent.includes("Настройки")'), timeout=15)
         original_editor = c.evaluate('ed().querySelector(".CodeMirror").CodeMirror.getValue()')
