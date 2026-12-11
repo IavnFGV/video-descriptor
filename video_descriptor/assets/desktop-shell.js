@@ -316,6 +316,37 @@
     }
     // New menu links and shared navigation retain the existing dirty owners.
     let navigating=false;
+    window.desktopOpenRecording=async job=>{
+      if(navigating||!(/^[0-9a-f]{32}$/).test(job))return;
+      navigating=true;
+      try{
+        if((await readEnvironment()).kind!=='windows'||!await mayLeave())return;
+        closeMenus();location.assign('/create?job='+job);
+      }finally{navigating=false;}
+    };
+    const notifyCompletion=$('notify-completion');
+    if(notifyCompletion){
+      const notice=$('notify-completion-status');
+      let saved=true,saving=false;
+      shellEnvironment.subscribe(({kind,health})=>{
+        if(saving)return;
+        saved=health?.notify_completion!==false;
+        notifyCompletion.checked=saved;
+        notifyCompletion.disabled=kind!=='windows';
+      });
+      notifyCompletion.onchange=async()=>{
+        if(saving||environment.kind!=='windows')return;
+        saving=true;notifyCompletion.disabled=true;notice.hidden=true;
+        try{
+          const response=await fetch('/api/native/notification-settings',{method:'POST',headers:{
+            'Content-Type':'application/json','X-App-Instance':environment.health.instance
+          },body:JSON.stringify({notify_completion:notifyCompletion.checked})});
+          if(!response.ok)throw Error('save failed');
+          saved=(await response.json()).notify_completion;
+        }catch(_error){notice.textContent='Не удалось сохранить настройку. Попробуйте ещё раз.';notice.hidden=false;}
+        finally{saving=false;notifyCompletion.checked=saved;notifyCompletion.disabled=environment.kind!=='windows';}
+      };
+    }
     async function navigateFromShell(event){
       const a=event.target.closest('[data-desktop-navigation]');
       if(!a||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;

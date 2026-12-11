@@ -5,7 +5,7 @@ import json
 def native_fixture(path):
     caps = {name: {'available': True, 'ready': name == 'CPU', 'reason': 'Готово' if name == 'CPU' else 'Не подготовлено'} for name in ['CPU', 'GPU', 'NPU']}
     fixtures = {
-        '/health': {'status': 'ok', 'app': 'video-descriptor-windows', 'instance': 'fixture', 'version': '0.9.3', 'build': 8},
+        '/health': {'status': 'ok', 'app': 'video-descriptor-windows', 'instance': 'fixture', 'version': '0.9.3', 'build': 8, 'notify_completion': True},
         '/api/doctor': {'ffmpeg': True, 'ollama': {'ready': False}, 'diarization': {'state': 'configured', 'device': 'cpu'}, 'compute': {'selected': 'CPU', 'settings': {'speech_device': 'AUTO'}, 'capabilities': caps}},
         '/api/setup': {'completed': True, 'model_present': True, 'model_path': 'D:\\AI\\whisper-small', 'verified': True, 'download': {}, 'operation': {}},
         '/api/setup/ollama': {'url': 'http://127.0.0.1:11434', 'models': [], 'selected': '', 'message': 'Внешний сервер не подключён', 'service_ready': False},
