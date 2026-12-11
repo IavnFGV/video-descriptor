@@ -137,6 +137,8 @@ def start_server(root, preparing=False):
 
         def do_POST(self):
             # Screens are only looked at; mutations are refused without touching files.
+            if urlsplit(self.path).path == '/api/notes-export/docx':
+                return super().do_POST()
             return self.json_response(409, {'error': 'Скриншоты: изменения отключены'})
 
         def log_message(self, format, *args):
@@ -179,6 +181,7 @@ def main():
                      ('catalogue', '/output/', None),
                      ('project', f'/project?id={PROJECT}', None), ('project-new', '/project', None),
                      ('project-part', '/create?job=' + '2' * 32, None),
+                     ('article-export', '/create?job=' + 'c' * 32 + '&material=article', None),
                      ('workspace', f'/create?job={job}', '#workspace-tabs [role=tab]')]
             pages = [page for page in pages if not args.pages or page[0] in args.pages]
             for width in args.widths:
@@ -200,6 +203,12 @@ def main():
                             document.querySelector('#find-replacement').value='график'})()''')
                         time.sleep(0.5)
                         shot(c, args.output, f'{name}-find-{width}', report, width, 'Найти и заменить')
+                    if name in ('workspace', 'article-export'):
+                        c.click('#workspace-tab-' + ('notes' if name == 'workspace' else 'article'))
+                        wait_for(lambda: c.evaluate("!!document.querySelector('#report-editor')?.contentDocument?.querySelector('#download-docx')"), timeout=10)
+                        c.evaluate("document.querySelector('#report-editor').contentDocument.querySelector('.notes-export').open = true")
+                        time.sleep(0.5)
+                        shot(c, args.output, f'{name}-menu-{width}', report, width, 'Экспорт')
         finally:
             child.kill()
             child.wait(10)

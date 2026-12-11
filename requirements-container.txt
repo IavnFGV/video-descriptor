@@ -4,3 +4,4 @@ requests==2.34.2
 faster-whisper==1.2.1
 av==18.1.1
 opencv-python-headless==4.14.0.94
+markdown-it-py==4.2.0

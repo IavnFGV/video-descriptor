@@ -64,6 +64,8 @@ namespace VideoDescriptor {
         readonly bool smoke;
         readonly int uiTestPort;
         bool smokeRunning;
+        bool printingNotes;
+        int pageGeneration;
         FileSystemWatcher jobWatcher;
         int jobsChanged;
         bool jobsActive, notifyCompletion;
@@ -381,6 +383,63 @@ namespace VideoDescriptor {
             if (Object.ReferenceEquals(session, expected))
                 notifyCompletion = !info.TryGetValue("notify_completion", out enabled) || !Object.Equals(enabled, false);
         }
+        async Task RecordPdf(Dictionary<string, object> owner, string operation, string outcome) {
+            try {
+                using (var request = new HttpRequestMessage(HttpMethod.Post, (string)owner["url"] + "/api/native/notes-pdf")) {
+                    request.Headers.Add("X-App-Instance", (string)owner["instance"]);
+                    request.Content = new StringContent(json.Serialize(new { operation, outcome }), Encoding.UTF8, "application/json");
+                    using (await http.SendAsync(request)) { }
+                }
+            } catch (HttpRequestException) { }
+            catch (OperationCanceledException) { }
+        }
+        async Task PrintNotes(CoreWebView2 core, CoreWebView2Environment env, CoreWebView2WebMessageReceivedEventArgs message) {
+            var owner = session;
+            if (!Allowed(message.Source, (string)owner["url"]) || message.Source != core.Source ||
+                new Uri(message.Source).AbsolutePath != "/create" || message.WebMessageAsJson != "\"notes-pdf\"") return;
+            if (printingNotes) { core.PostWebMessageAsString("notes-pdf:error"); return; }
+            printingNotes = true;
+            int generation = pageGeneration;
+            string operation = Guid.NewGuid().ToString("N"), outcome = "error";
+            var started = RecordPdf(owner, operation, "running");
+            try {
+                outcome = await SaveNotesPdf(core, env, generation);
+            } catch (Exception) {
+                // Paths and document text are never sent to the backend or shown in the error.
+            }
+            try {
+                if (pageGeneration == generation) {
+                    await core.ExecuteScriptAsync("document.querySelector('body > .notes-print')?.remove()");
+                    if (pageGeneration == generation) core.PostWebMessageAsString("notes-pdf:" + outcome);
+                }
+            } catch (Exception) { /* The WebView may already have closed. */ }
+            finally { printingNotes = false; }
+            await started;
+            await RecordPdf(owner, operation, outcome);
+        }
+        async Task<string> SaveNotesPdf(CoreWebView2 core, CoreWebView2Environment env, int generation) {
+            const string snapshot = "document.querySelector('body > .notes-print')?.dataset.title ?? null";
+            string title = json.Deserialize<string>(await core.ExecuteScriptAsync(snapshot));
+            if (title == null || pageGeneration != generation) return "error";
+            foreach (char invalid in Path.GetInvalidFileNameChars()) title = title.Replace(invalid, '_');
+            title = title.Substring(0, Math.Min(120, title.Length)).Trim(' ', '.');
+            if (title.Length > 0 && Char.IsHighSurrogate(title[title.Length - 1])) title = title.Substring(0, title.Length - 1);
+            using (var dialog = new SaveFileDialog { Filter = "PDF (*.pdf)|*.pdf", DefaultExt = "pdf",
+                AddExtension = true, FileName = "Запись.pdf", Title = "Сохранить PDF" }) {
+                if (title.Length > 0) {
+                    string stem = title.Split('.')[0].ToUpperInvariant();
+                    if (new [] { "CON", "PRN", "AUX", "NUL" }.Contains(stem) ||
+                        (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && "123456789¹²³".Contains(stem[3])))
+                        title = "_" + title;
+                    dialog.FileName = title + ".pdf";
+                }
+                if (dialog.ShowDialog(this) != DialogResult.OK) return "cancelled";
+                if (pageGeneration != generation || await core.ExecuteScriptAsync(snapshot) == "null" || pageGeneration != generation) return "error";
+                var settings = env.CreatePrintSettings();
+                settings.ShouldPrintHeaderAndFooter = false;
+                return await core.PrintToPdfAsync(dialog.FileName, settings) ? "done" : "error";
+            }
+        }
         async Task Connect() {
             if (busy) return;
             busy = true; retry.Enabled = false;
@@ -415,14 +474,20 @@ namespace VideoDescriptor {
                     await web.EnsureCoreWebView2Async(env);
                     var core = web.CoreWebView2;
                     core.Settings.AreHostObjectsAllowed = false;
-                    core.Settings.IsWebMessageEnabled = false;
+                    core.Settings.IsWebMessageEnabled = true;
+                    core.WebMessageReceived += async delegate(object s, CoreWebView2WebMessageReceivedEventArgs e) {
+                        await PrintNotes(core, env, e);
+                    };
                     core.Settings.AreDevToolsEnabled = false;
                     core.Settings.AreBrowserAcceleratorKeysEnabled = false;
                     core.Settings.AreDefaultContextMenusEnabled = false;
                     core.SourceChanged += delegate { UpdateTaskbar(); };
                     core.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs e) { e.State = CoreWebView2PermissionState.Deny; };
                     core.ProcessFailed += delegate { ShowError("Окно приложения перестало отвечать. Закройте Video Descriptor через значок в трее и откройте снова — начатая обработка продолжится."); };
-                    core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { e.Cancel = !Allowed(e.Uri, (string)session["url"]); };
+                    core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) {
+                        e.Cancel = !Allowed(e.Uri, (string)session["url"]);
+                        if (!e.Cancel) ++pageGeneration;
+                    };
                     core.FrameNavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { e.Cancel = !Allowed(e.Uri, (string)session["url"]); };
                     core.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e) {
                         e.Handled = true;

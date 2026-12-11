@@ -1,6 +1,18 @@
 /* One recording workspace, with settings and results scoped to each stage. */
 (() => {
   const $ = id => document.getElementById(id);
+  // Post from the top-level workspace, not from the report iframe's WebView2 channel.
+  const bridge = window === top && window.chrome?.webview;
+  if (bridge) window.printNotesInHost = () => new Promise((resolve, reject) => {
+    const reply = event => {
+      if (!['notes-pdf:done', 'notes-pdf:cancelled', 'notes-pdf:error'].includes(event.data)) return;
+      bridge.removeEventListener('message', reply);
+      resolve(event.data);
+    };
+    bridge.addEventListener('message', reply);
+    try { bridge.postMessage('notes-pdf'); }
+    catch (error) { bridge.removeEventListener('message', reply); reject(error); }
+  });
   let stage = new URLSearchParams(location.search).get('stage') || 'source';
   let snapshot = null, job = null, reportUrl = null, currentFolder = null;
   let independentReport = null;

@@ -2,6 +2,8 @@
    Every other stylesheet uses var(--vd-*). Bundled first by scripts/build-ui-css.py. */
 :root {
   color-scheme: light;
+  --vd-print-margin: 18mm;
+  --vd-print-border: 1px;
   /* Surfaces and text */
   --vd-canvas: #f5f6f6;
   --vd-surface: #fff;

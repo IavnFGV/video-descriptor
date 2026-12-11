@@ -331,6 +331,31 @@ Checkpoint идентифицирует экземпляр гостя, огра�
 при недоступном подтверждённом SAC Evaluation/Audit. Подробнее:
 [команды, кэш и границы проверки](../windows-app/sandbox/README.md).
 
+## Экспорт конспекта и статьи в Word и PDF
+
+- `POST /api/notes-export/docx` принимает JSON `{text, title}` до 2 000 000 байт.
+  Это снимок текущего Markdown, а не сохранение редактора. HTTP-ответ — DOCX
+  с `Content-Disposition: attachment`, UTF-8-именем и `Cache-Control: no-store`.
+  `markdown-it-py` разбирает Markdown с таблицами и выключенным HTML; `zipfile`
+  и `ElementTree` собирают WordprocessingML в памяти. Разбор используется вместо
+  собственного неполного синтаксического анализатора; Windows уже включает
+  закреплённые колёса `markdown-it-py` и `mdurl` (MIT). Общий пакет и контейнер
+  используют тот же парсер. Дополнительной библиотеки DOCX нет.
+- Редактор помещает очищенный снимок текущего Markdown прямо в тело верхней
+  страницы. В shared web вызывается `window.print()`. Общая печатная таблица
+  стилей скрывает всё, кроме снимка, задаёт A4, поля и разрыв перед H2. После
+  печати временный снимок удаляется; iframe, его история и черновик остаются на месте.
+- В Windows верхняя страница отправляет `chrome.webview.postMessage('notes-pdf')`.
+  Хост принимает только эту строку от текущего верхнего `/create` своего loopback
+  origin и только один экспорт одновременно. Имя предлагается из снимка, путь
+  выбирается исключительно в `SaveFileDialog`. Хост проверяет, что страница не
+  сменилась, затем вызывает `CoreWebView2.PrintToPdfAsync` без колонтитулов и
+  возвращает `notes-pdf:done`, `notes-pdf:cancelled` или `notes-pdf:error`.
+- HTTP-аудит Word не записывает тело запроса. Для нативного PDF хост посылает
+  `/api/native/notes-pdf` с `X-App-Instance`, идентификатором операции и её
+  состоянием для `action_history.record`. Текст, название и путь не журналируются.
+  Браузерная печать не использует API и не сообщает приложению, сохранён ли файл.
+
 ## ADR-007: desktop preview 0.7, 18.10.2026
 
 Дополнение 19.10.2026: installer проверяет WebView2 через официальный loader API и
@@ -354,7 +379,8 @@ Mutex/activation event обеспечивают одно окно; прежни�
 bind обеспечивают один listener. Крестик скрывает в трей без stop; явный выход использует
 прежний stop API с отказом при active queue. Внешние процессы не завершаются.
 Host/Origin/Fetch-Site guard защищает весь native handler; WebView ограничен origin
-приложения, native bridge отключён. Детали и границы проверки: [desktop](desktop-windows.md).
+приложения. Host objects отключены; единственное WebView2-сообщение описано в
+[контракте экспорта](#экспорт-конспекта-и-статьи-в-word-и-pdf). Детали: [desktop](desktop-windows.md).
 
 Дополнение 18.10.2026: добавлен независимый [Compose CPU путь](container-install.md).
 Один Linux amd64 контейнер содержит HTTP и прежний subprocess-worker под supervisor.

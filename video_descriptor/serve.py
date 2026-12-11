@@ -101,6 +101,30 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def export_notes_docx(self):
+        from .docx_export import MIME, filename, render_docx
+
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if (self.headers.get_content_type() != 'application/json'
+                    or self.headers.get('Transfer-Encoding') or not 0 < length <= 2_000_000):
+                raise ValueError()
+            value = json.loads(self.rfile.read(length))
+            if not isinstance(value, dict) or not all(isinstance(value.get(key), str) for key in ('text', 'title')):
+                raise ValueError()
+        except ValueError:
+            self.close_connection = True
+            return self.json_response(400, {'error': 'Не удалось прочитать текст для экспорта в Word'})
+        body = render_docx(value['text'])
+        name = quote(filename(value['title']), safe='')
+        self.send_response(200)
+        self.send_header('Content-Type', MIME)
+        self.send_header('Content-Disposition', f"attachment; filename=recording.docx; filename*=UTF-8''{name}")
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         path = urlsplit(self.path).path
         root = Path(self.directory).resolve()
@@ -324,6 +348,8 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                 return self.json_response(409, {'error': str(exc)})
             except (ValueError, OSError, TypeError, KeyError) as exc:
                 return self.json_response(400, {'error': str(exc)})
+        if path == '/api/notes-export/docx':
+            return self.export_notes_docx()
         if path == '/api/projects':
             try:
                 from .projects import change
