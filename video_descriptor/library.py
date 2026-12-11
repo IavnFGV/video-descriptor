@@ -96,7 +96,7 @@ def library_page(output):
                 "части" if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14 else "частей")
         meta = [_seconds(project["duration"]), "Проект", f"{count} {word}"]
         search = ' '.join([project['title'], *(part['name'] for part in project['parts'])])
-        cards.append(f'<article class="record-row" data-search="{html.escape(search)}"><a class="record-row-link" href="/project?id={quote(project["id"])}">'
+        cards.append(f'<article class="record-row"><a class="record-row-link" href="/project?id={quote(project["id"])}" data-search="{html.escape(search)}">'
                      f'{html.escape(project["title"])}</a><span class="job-meta">{html.escape(" · ".join(filter(None, meta)))}</span></article>')
     for score, folder in sorted(lectures.values(), key=lambda item: item[1].name):
         if source_key(output.parent, json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["video"]) in members:
@@ -116,7 +116,7 @@ def library_page(output):
             meta.insert(0, duration)
         report_link = (f'<a class="vd-button vd-button--compact" href="{url}&amp;stage=notes">Открыть конспект</a>'
                        if ready else "")
-        cards.append(f'<article class="record-row" data-search="{html.escape(info["display"])}"><a class="record-row-link" href="{url}">{html.escape(info["display"])}</a>'
+        cards.append(f'<article class="record-row"><a class="record-row-link" href="{url}">{html.escape(info["display"])}</a>'
                      f'<span class="job-meta">{html.escape(" · ".join(meta))}</span>{report_link}</article>')
     return ('<!doctype html><html lang="ru"><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'

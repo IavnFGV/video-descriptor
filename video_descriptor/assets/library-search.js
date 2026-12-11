@@ -43,7 +43,8 @@
       const name = query.toLocaleLowerCase('ru-RU');
       let shown = 0;
       for (const row of catalogue.children) {
-        row.hidden = !row.dataset.search.toLocaleLowerCase('ru-RU').includes(name);
+        const title = row.querySelector('.record-row-link');
+        row.hidden = !(title.dataset.search ?? title.textContent).toLocaleLowerCase('ru-RU').includes(name);
         if (!row.hidden) shown++;
       }
       catalogue.hidden = !shown;
