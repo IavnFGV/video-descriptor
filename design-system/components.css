@@ -49,5 +49,30 @@
 .record-row .job-meta{grid-area:meta;color:var(--vd-muted);font-size:var(--vd-label);font-variant-numeric:tabular-nums}
 .record-row>.vd-button{grid-area:action;position:relative;z-index:1}
 
+/* Project page: numbered parts with move/exclude actions; a pick list for adding records. */
+.project-back{margin:0 0 var(--vd-space-3)}
+.project-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--vd-group-gap);flex-wrap:wrap;margin-bottom:var(--vd-space-2)}
+.project-heading h1{margin:0;overflow-wrap:anywhere}
+.project-heading .job-meta{margin:var(--vd-space-1) 0 0;color:var(--vd-muted);font-size:var(--vd-label);font-variant-numeric:tabular-nums}
+.project-status[data-tone=danger]{color:var(--vd-danger)}
+.project-parts{list-style:none;margin:0}
+.project-part{grid-template-columns:3ch minmax(0,1fr) auto;grid-template-areas:'number title actions' 'number meta actions'}
+.project-part-number{grid-area:number;align-self:center;color:var(--vd-muted);font-variant-numeric:tabular-nums;text-align:right}
+.project-part>button.record-row-link{padding:0;border:0;background:none;font:inherit;font-weight:var(--vd-medium);text-align:left;cursor:pointer}
+.project-part>span.record-row-link{color:var(--vd-muted)}
+.project-part>span.record-row-link::after{content:none}
+.project-part-actions{grid-area:actions;position:relative;z-index:1;display:flex;gap:var(--vd-space-1)}
+.project-move{width:var(--vd-compact-height);padding:0}
+.project-move>svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.project-create{display:grid;gap:var(--vd-group-gap);max-width:720px}
+.project-pick{display:grid;gap:var(--vd-space-2);margin:0;padding:0;border:0;min-width:0}
+.project-pick legend{padding:0;font-weight:var(--vd-medium)}
+.project-pick-list{display:grid;gap:var(--vd-space-1);max-height:50dvh;overflow:auto}
+.project-pick-row{display:flex;align-items:flex-start;gap:var(--vd-space-3);padding:var(--vd-space-2);border-radius:var(--vd-radius-control);cursor:pointer}
+.project-pick-row:hover{background:var(--vd-subtle)}
+.project-pick-text{display:grid;gap:2px;min-width:0}
+.project-pick-text strong{font-weight:var(--vd-medium);overflow-wrap:anywhere}
+.project-pick-text .job-meta{color:var(--vd-muted);font-size:var(--vd-label)}
+
 /* A button that reads like a text link (in-app destination, no URL status bar). */
 button.vd-link{display:inline;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}

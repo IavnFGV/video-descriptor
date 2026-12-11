@@ -57,6 +57,10 @@ def _manifest_duration(folder):
         value = json.loads((folder / "manifest.json").read_text()).get("processed_duration")
     except (ValueError, OSError, AttributeError):
         return ""
+    return _seconds(value)
+
+
+def _seconds(value):
     if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
         return ""
     total = round(value)
@@ -80,8 +84,20 @@ def library_page(output):
                     lectures[data["video"]] = (score, folder)
             except (ValueError, KeyError, OSError):
                 continue
+    from .projects import source_key, state
+    projects = state(output.parent)["projects"] if output.is_dir() else []
+    members = {part["video"] for project in projects for part in project["parts"]}
     cards = []
+    for project in projects:
+        count = len(project["parts"])
+        word = ("часть" if count % 10 == 1 and count % 100 != 11 else
+                "части" if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14 else "частей")
+        meta = [_seconds(project["duration"]), "Проект", f"{count} {word}"]
+        cards.append(f'<article class="record-row"><a class="record-row-link" href="/project?id={quote(project["id"])}">'
+                     f'{html.escape(project["title"])}</a><span class="job-meta">{html.escape(" · ".join(filter(None, meta)))}</span></article>')
     for score, folder in sorted(lectures.values(), key=lambda item: item[1].name):
+        if source_key(output.parent, json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["video"]) in members:
+            continue
         info = lecture_info(folder)
         ready = ((folder / "report.html").is_file()
                  and (not (folder / "speech.json").is_file() or (folder / "notes.json").is_file()))

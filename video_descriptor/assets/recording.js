@@ -510,7 +510,7 @@
           if(!['notes','article'].includes(tab)||tab===kind)activeReportKind=kind;
         }
       }
-      data=value;
+      data=value;paintProject(value);
       const route=new URLSearchParams(location.search),report=route.get('report'),material=route.get('material');
       if(report&&!['notes','article'].includes(material)&&!$('report-editor').contentWindow?.notesEditorDirty?.()){
         const match=value.reports.find(item=>item.name===report&&item.folder===(snapshot?.folder||value.folder));
@@ -526,6 +526,42 @@
       $('shared-player').hidden=false;
     }catch(error){notice.textContent=error.message;}finally{loading=false;if(requested){requested=false;library();}}
   }
+  // Project membership: a link to the project, neighbouring parts and «Добавить в проект…».
+  function paintProject(value){
+    const project=value.project;
+    $('recording-project').hidden=!project;$('source-project').hidden=false;
+    $('source-project-add').hidden=!!project;
+    if(!project){$('source-project-text').textContent='Запись не входит в проект. Объедините в проект части одной лекции, записанные в разные файлы.';return;}
+    const href='/project?'+new URLSearchParams({id:project.id});
+    $('recording-project-link').textContent='Проект «'+project.title+'»';$('recording-project-link').dataset.href=href;
+    $('recording-project-position').textContent='часть '+project.index+' из '+project.count;
+    for(const [id,part,label] of [['recording-project-previous',project.previous,'Предыдущая часть'],['recording-project-next',project.next,'Следующая часть']]){
+      $(id).hidden=!part;if(part){$(id).dataset.href=part.url;$(id).title=label+': '+part.name;}
+    }
+    $('source-project-text').textContent='Часть '+project.index+' из '+project.count+' проекта «'+project.title+'». Порядок частей меняется на странице проекта.';
+  }
+  const projectDialog=$('recording-project-dialog'),projectChoice=$('recording-project-choice');
+  const projectTitleField=()=>{$('recording-project-title-field').hidden=projectChoice.value!=='__new__';};
+  projectChoice.onchange=projectTitleField;
+  $('source-project-add').onclick=()=>{
+    if(!data)return;
+    projectChoice.replaceChildren(...data.projects.map(item=>new Option(item.title,item.id)),new Option('Новый проект…','__new__'));
+    $('recording-project-title').value=$('run-title').textContent||data.filename;
+    $('recording-project-error').textContent='';projectTitleField();projectDialog.showModal();projectChoice.focus();
+  };
+  $('recording-project-cancel').onclick=()=>projectDialog.close();
+  projectDialog.addEventListener('close',()=>{if(!$('source-project-add').hidden)$('source-project-add').focus();});
+  $('recording-project-form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const body=projectChoice.value==='__new__'?{action:'create',title:$('recording-project-title').value,videos:[data.source]}:{action:'add',id:projectChoice.value,videos:[data.source]};
+    try{
+      const response=await fetch('/api/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,revision:data.project_revision})});
+      const value=await response.json().catch(()=>({}));
+      if(response.status===409)library();
+      if(!response.ok)throw Error(response.status===409?'Проекты изменились в другом окне. Список обновлён, повторите выбор.':value.error||'Не удалось добавить запись в проект');
+      projectDialog.close();libraryKey='';await library();$('recording-project-link').focus();
+    }catch(error){$('recording-project-error').textContent=error.message;}
+  });
   function showNewNotes(){if(!selectMaterial('notes'))return;window.constructionUI?.openSettings('notes');newNotes.hidden=false;$('notes-settings').open=true;$('construction-model').focus();}
   $('new-notes').addEventListener('click',showNewNotes);
   $('create-recording-notes').onclick=showNewNotes;

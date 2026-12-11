@@ -60,6 +60,7 @@ pre{font:var(--vd-caption)/1.6 ui-monospace,monospace;white-space:pre-wrap;overf
 .job-thumb.has-image img{opacity:1}
 .job-thumb::after{content:'';position:absolute;inset:0;margin:auto;width:20px;height:20px;background:var(--vd-control);mask:var(--vd-icon-film) center/contain no-repeat}
 .job-thumb.is-audio::after{mask-image:var(--vd-icon-wave)}
+.job-thumb.is-project::after{mask-image:var(--vd-icon-stack)}
 .job-thumb.has-image::after{content:none}
 .job strong{grid-area:title;align-self:end;min-width:0;font-weight:var(--vd-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .job .job-meta{grid-area:meta;align-self:start;min-width:0;color:var(--vd-muted);font-size:var(--vd-label)}

@@ -21,6 +21,7 @@ Windows-приложение для работы с видео и аудио: р
 - Конспекты и статьи через Ollama, LM Studio или Gemini.
   Модель по умолчанию задаётся в настройках; для отдельного действия можно
   выбрать другую модель или провайдера.
+- Проекты: части одной лекции из разных файлов в заданном порядке.
 - Независимые версии расшифровок и материалов, сохранение готовых частей при
   сбое, Undo/Redo правок и экспорт SRT, VTT, TXT, Markdown и HTML.
 
@@ -59,6 +60,7 @@ Windows-приложение для работы с видео и аудио: р
 | Установка моделей и компонентов | [Настройка AI](docs/ai-setup-windows.md) |
 | Подключения и конфигурация | [Ollama](docs/ollama-windows.md), [LM Studio](docs/lmstudio-windows.md), [перевод/Gemini](docs/translation-providers.md), [параметры Windows](windows-app/README.md#конфигурация-и-данные) |
 | Устройства и проверка совместимости | [Политика устройств](docs/device-policy-and-release.md), [результаты проверок](docs/verification-devices.md) |
+| Проекты из нескольких записей | [Проекты](docs/projects.md) |
 | Архитектура и данные | [Карта проекта](docs/architecture/README.md), [архитектура Windows](docs/architecture-windows.md) |
 | Тесты и выпуск Windows-пакетов | [Локальные проверки](docs/development/testing.md), [процедура релиза](docs/development/releases.md) |
 | CI и устранение ошибок | [CI/CD](docs/ci-policy.md), [диагностика и восстановление](docs/development/debugging.md) |

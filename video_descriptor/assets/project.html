@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Проект · Video Descriptor</title>
+<link rel="stylesheet" href="/studio-assets/create.css">
+<script src="/studio-assets/workspace-view.js"></script>
+<script src="/studio-assets/desktop-shell.js"></script>
+<script src="/studio-assets/project.js" defer></script>
+<a class="vd-skip" href="#project">К проекту</a>
+<nav class="vd-global-nav" aria-label="Основная навигация"><a href="/output/" aria-current="page">Записи</a><a href="/#settings">Настройки AI</a><a href="/#diagnostics">Диагностика</a></nav>
+<main id="project" tabindex="-1" class="project-page">
+<p class="project-back"><button type="button" class="vd-link" data-desktop-command="records" data-desktop-navigation data-href="/output/">← Все записи</button></p>
+<div class="project-heading">
+<div><h1 id="project-title">Проект</h1><p id="project-summary" class="job-meta"></p></div>
+<div class="vd-actions" id="project-actions" hidden>
+<button type="button" id="project-add" class="vd-button vd-button--primary">Добавить записи…</button>
+<button type="button" id="project-rename" class="vd-button">Переименовать</button>
+<details class="vd-menu" id="project-menu"><summary class="vd-button vd-button--quiet" aria-label="Другие действия с проектом">⋯</summary><div class="vd-menu-list"><button type="button" id="project-delete" class="vd-menu-danger">Удалить проект…</button></div></details>
+</div>
+</div>
+<p id="project-status" class="hint project-status" role="status"></p>
+<form id="project-create" class="project-create" hidden>
+<label class="vd-field" for="project-create-title">Название проекта<input id="project-create-title" class="vd-input" maxlength="200" autocomplete="off" required></label>
+<fieldset class="project-pick"><legend>Записи проекта</legend><p class="hint">Порядок частей — по порядку выбора. Его можно изменить позже.</p><div id="project-create-list" class="project-pick-list"></div></fieldset>
+<div class="vd-actions"><button type="submit" class="vd-button vd-button--primary">Создать проект</button></div>
+</form>
+<ol id="project-parts" class="record-list project-parts" aria-label="Части проекта" hidden></ol>
+<p id="project-empty" class="empty" hidden>В проекте пока нет записей. Нажмите «Добавить записи…».</p>
+</main>
+<dialog id="project-add-dialog" class="vd-dialog" aria-labelledby="project-add-heading">
+<form method="dialog" id="project-add-form">
+<h2 id="project-add-heading">Добавить записи</h2>
+<p class="hint">Записи добавятся в конец проекта в порядке выбора. Записи, которые уже входят в проекты, здесь не показаны.</p>
+<div id="project-add-list" class="project-pick-list"></div>
+<p id="project-add-error" class="hint" role="alert"></p>
+<div class="vd-actions"><button type="submit" value="add" class="vd-button vd-button--primary" id="project-add-confirm">Добавить</button><button type="button" class="vd-button" data-close>Отмена</button></div>
+</form>
+</dialog>
+<dialog id="project-rename-dialog" class="vd-dialog" aria-labelledby="project-rename-heading">
+<form method="dialog" id="project-rename-form">
+<h2 id="project-rename-heading">Переименовать проект</h2>
+<label class="vd-field" for="project-rename-title">Название проекта<input id="project-rename-title" class="vd-input" maxlength="200" autocomplete="off" required></label>
+<p id="project-rename-error" class="hint" role="alert"></p>
+<div class="vd-actions"><button type="submit" value="save" class="vd-button vd-button--primary">Сохранить</button><button type="button" class="vd-button" data-close>Отмена</button></div>
+</form>
+</dialog>
+<dialog id="project-delete-dialog" class="vd-dialog" aria-labelledby="project-delete-heading">
+<form method="dialog">
+<h2 id="project-delete-heading">Удалить проект?</h2>
+<p id="project-delete-text"></p>
+<p id="project-delete-error" class="hint" role="alert"></p>
+<div class="vd-actions"><button type="button" class="vd-button" data-close id="project-delete-cancel">Отмена</button><button type="submit" value="delete" class="vd-button vd-button--danger">Удалить проект</button></div>
+</form>
+</dialog>
+</html>

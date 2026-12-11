@@ -39,6 +39,7 @@ PAGE_SCRIPT = """window.uiErrors=[];addEventListener('error',e=>uiErrors.push(St
 addEventListener('unhandledrejection',e=>uiErrors.push('rejection: '+(e.reason&&e.reason.message||e.reason)));
 Object.defineProperties(HTMLMediaElement.prototype,{readyState:{get:()=>2},duration:{get:()=>2400}});
 HTMLMediaElement.prototype.load=function(){};"""
+PROJECT = '9' * 32
 TEXT = ['Сегодня обсудим план запуска и сроки.', 'Начнём с того, что уже готово к релизу.',
         'Остались вопросы по дизайну настроек.', 'Предлагаю закончить черновик к пятнице.']
 
@@ -86,7 +87,9 @@ def build_workspace(root):
             ('c' * 32, 'Созвон по дизайну', 'article-a', 'done', 'postprocess', 'article', now - 86400 * 5),
             ('d' * 32, 'Лекция про релизы', 'original', 'running', 'audio', 'speech', now - 600),
             ('e' * 32, 'Демо для партнёров', 'original', 'error', 'audio', 'speech', now - 86400 * 9),
-            ('f' * 32, 'Ретро за ноябрь', 'original', 'queued', 'audio', 'speech', now - 60)]
+            ('f' * 32, 'Ретро за ноябрь', 'original', 'queued', 'audio', 'speech', now - 60),
+            ('1' * 32, 'Курс AWS, часть 1', 'original', 'done', 'audio', 'speech', now - 86400 * 3),
+            ('2' * 32, 'Курс AWS, часть 2', 'original', 'done', 'audio', 'speech', now - 86400 * 3 + 3600)]
     for index, (ident, title, folder, status, mode, task, created) in enumerate(jobs):
         folder = f'{folder}-{ident[0]}'
         video = root / f'data/{title}.mp4'
@@ -99,6 +102,10 @@ def build_workspace(root):
             'status': status, 'mode': mode, 'task': task, 'created': created,
             'finished': created + 900 if status == 'done' else None,
             'error': 'Распознавание остановилось на 12:40.' if status == 'error' else None})
+    # Two recordings of one lecture form a project; the library shows one project row for them.
+    write_json(root / 'output/projects.json', {'revision': 1, 'projects': [{
+        'id': PROJECT, 'title': 'Курс AWS', 'created': now - 86400 * 3,
+        'parts': [{'video': str((root / f'data/Курс AWS, часть {n}.mp4').resolve())} for n in (1, 2)]}]})
     return 'a' * 32
 
 
@@ -146,7 +153,7 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[1000, 1600])
     parser.add_argument('--preparing', action='store_true', help='recognition model still loading')
-    parser.add_argument('--pages', nargs='+', help='only these page names (records, new, settings, diagnostics, create, catalogue, workspace)')
+    parser.add_argument('--pages', nargs='+', help='only these page names (records, new, settings, diagnostics, create, catalogue, project, project-new, project-part, workspace)')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     report = {}
@@ -170,6 +177,8 @@ def main():
                      ('settings', '/#settings', '#desktop-settings-index [role=tab]'),
                      ('diagnostics', '/#diagnostics', None), ('create', '/create', None),
                      ('catalogue', '/output/', None),
+                     ('project', f'/project?id={PROJECT}', None), ('project-new', '/project', None),
+                     ('project-part', '/create?job=' + '2' * 32, None),
                      ('workspace', f'/create?job={job}', '#workspace-tabs [role=tab]')]
             pages = [page for page in pages if not args.pages or page[0] in args.pages]
             for width in args.widths:

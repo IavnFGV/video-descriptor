@@ -328,11 +328,28 @@
     const total=Math.round(seconds),h=Math.floor(total/3600),m=Math.floor(total%3600/60),sec=total%60;
     return h?h+' ч '+m+' мин':m?m+' мин':sec+' с';
   }
+  // A project row stands for its parts: they are listed on the project page, not here.
+  function projectRow(project,created){
+    const b=document.createElement('button');b.type='button';b.className='job job--project';b.dataset.project=project.id;
+    b.dataset.search=[project.title,...project.parts.map(part=>part.name)].join('\n').toLocaleLowerCase('ru-RU');
+    const thumb=document.createElement('span');thumb.className='job-thumb is-project';thumb.setAttribute('aria-hidden','true');
+    const title=document.createElement('strong');title.textContent=project.title;
+    const count=project.parts.length,tail=count%10,hundred=count%100;
+    const parts=count+' '+(tail===1&&hundred!==11?'часть':tail>=2&&tail<=4&&(hundred<12||hundred>14)?'части':'частей');
+    const meta=document.createElement('span');meta.className='job-meta';meta.textContent=[recordDate(created),'Проект',parts].filter(Boolean).join(' · ');
+    const length=document.createElement('span');length.className='job-duration';length.textContent=recordDuration(project.duration);
+    b.append(thumb,title,meta,length);
+    b.onclick=async()=>{if(!await window.mayLeaveQuickReply())return;location.assign('/project?'+new URLSearchParams({id:project.id}));};
+    return b;
+  }
   async function jobs() {
-    const all=await api('/api/jobs');
+    const [all,projectState]=await Promise.all([api('/api/jobs'),api('/api/projects').catch(()=>({projects:[]}))]);
     const seen=new Set();
     const recordings=all.sort((a,b)=>b.created-a.created).filter(job=>{const key=job.video||job.id;if(seen.has(key))return false;seen.add(key);return true;});
-    const buttons=recordings.map(job=>{
+    const latest=new Map();
+    for(const job of recordings)if(job.project)latest.set(job.project,Math.max(latest.get(job.project)||0,job.created||0));
+    const projectRows=projectState.projects.map(project=>{const created=Math.max(latest.get(project.id)||0,project.created||0);return {created,row:projectRow(project,created)};});
+    const buttons=recordings.filter(job=>!job.project).map(job=>{
       // A button, not a link: WebView2 would otherwise show the local URL in a status bar on hover.
       const b=document.createElement('button');b.type='button';b.className='job';b.dataset.job=job.id;if(job.id===selected)b.setAttribute('aria-current','true');
       const {kind,name}=recordTitle(job);
@@ -349,9 +366,10 @@
         const state=document.createElement('span');state.className='vd-status';state.dataset.tone=job.cancelled?'neutral':{running:'info',error:'danger'}[job.status]||'neutral';
         state.textContent=job.cancelled?'Остановлено':statusNames[job.status]||job.status;b.append(state);
       }
-      b.onclick=()=>select(job.id);return b;
+      b.onclick=()=>select(job.id);b.dataset.created=job.created||0;return b;
     });
-    const key=JSON.stringify(all.map(job=>[job.id,job.title,job.filename,job.status,job.mode,job.duration,job.cancelled]));
+    for(const {created,row} of projectRows){row.dataset.created=created;const index=buttons.findIndex(button=>Number(button.dataset.created)<created);buttons.splice(index<0?buttons.length:index,0,row);}
+    const key=JSON.stringify([all.map(job=>[job.id,job.title,job.filename,job.status,job.mode,job.duration,job.cancelled,job.project]),projectState.projects.map(project=>[project.id,project.title,project.duration,project.parts.map(part=>part.name)])]);
     if($('jobs').dataset.content!==key){
       $('jobs').dataset.content=key;
       if(buttons.length)$('jobs').replaceChildren(...buttons);

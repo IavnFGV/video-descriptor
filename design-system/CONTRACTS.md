@@ -106,6 +106,15 @@
 последней реплики). Клик, ←/→ (5 с), PageUp/PageDown (30 с), Home/End вызывают общий
 `seek()`. Без реплик шкала скрыта.
 
+11.12.2026, проекты ([описание](../docs/projects.md)): `/api/jobs` добавляет `project`
+(id проекта) к заданиям, чья запись входит в проект; нативный список рисует одну строку
+проекта вместо его частей и дополнительно читает GET `/api/projects` (при ошибке
+список записей показывается без проектов). Новые id: `new-project-open` на главной;
+`recording-project*`, `source-project*` в `create.html`; страница `/project`
+(`project.html`/`project.js`). POST `/api/projects` проверяет `revision` (409 при
+расхождении) и меняет только `output/projects.json`. `/api/recording` дополнительно
+возвращает `source`, `project`, `projects`, `project_revision`; прежние поля без изменений.
+
 10.12.2026, спокойный стиль интерфейса:
 `/api/jobs` дополняет запись полем `duration` (секунды) из `processed_duration`
 манифеста `output/<folder>/manifest.json`, только при безопасном имени папки и
