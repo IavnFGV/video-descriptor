@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import threading
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -50,6 +51,7 @@ class ComputeManager:
         self._lock = threading.RLock()
         self.operation = None
         self.preparing = False
+        self.preparing_since = None
         self.last_error = ''
         self.failed = {}
 
@@ -112,7 +114,8 @@ class ComputeManager:
         except ValueError:
             selected = None
         return {'settings': settings, 'capabilities': caps, 'selected': selected,
-                'preparing': self.preparing, 'operation': self.operation, 'error': self.last_error}
+                'preparing': self.preparing,
+                'preparing_since': self.preparing_since if self.preparing else None, 'operation': self.operation, 'error': self.last_error}
 
     def make_plan(self, requested, *, operation=None):
         if self.operation and self.operation not in {'probe', operation}:
@@ -131,6 +134,7 @@ class ComputeManager:
                 return {'status': 'loading'}
             requested = self.settings()['speech_device']
             self.preparing, self.last_error = True, ''
+            self.preparing_since = time.time()
             self.failed.clear()
 
         def work():
@@ -140,5 +144,6 @@ class ComputeManager:
                 self.last_error = str(exc)
             finally:
                 self.preparing = False
+                self.preparing_since = None
         threading.Thread(target=work, name='prepare-speech-backend', daemon=True).start()
         return {'status': 'loading', 'requested': requested}

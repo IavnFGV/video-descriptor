@@ -70,3 +70,38 @@ def test_header_indicator_fits_and_narrow_windows_show_only_the_timer():
     assert '@media(max-width:800px){.desktop-header #system-status .loading-phrase' in DESKTOP_CSS
     assert '@media(prefers-reduced-motion:reduce){.dot.loading{animation:none}}' in DESKTOP_CSS
     assert ':has(.dot.good),.desktop-header .system-summary:has(.dot.pending){display:none}' in DESKTOP_CSS
+
+
+def test_compute_snapshot_reports_preparation_start_only_while_loading(tmp_path, monkeypatch):
+    import importlib.util
+    import sys
+    import threading
+    sys.path.insert(0, str(ROOT))
+    spec = importlib.util.spec_from_file_location('indicator_compute', ROOT / 'windows-app/compute.py')
+    compute = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(compute)
+    manager = compute.ComputeManager({'workspace': str(tmp_path / 'ws'), 'npu_worker_directory': str(tmp_path / 'npu')}, tmp_path)
+    monkeypatch.setattr(manager, 'capabilities', lambda: {name: {'ready': False} for name in ['NPU', 'GPU', 'CPU']})
+    release, started = threading.Event(), threading.Event()
+
+    def make_plan(requested):
+        started.set()
+        release.wait(5)
+        raise compute.BackendUnavailable('нет устройства')
+    monkeypatch.setattr(manager, 'make_plan', make_plan)
+    assert manager.snapshot()['preparing_since'] is None
+    monkeypatch.setattr(compute.time, 'time', lambda: 1000.0)
+    manager.prepare()
+    assert started.wait(5)
+    state = manager.snapshot()
+    assert state['preparing'] is True and state['preparing_since'] == 1000.0
+    assert manager.prepare() == {'status': 'loading'}  # a second request keeps the original start
+    assert manager.snapshot()['preparing_since'] == 1000.0
+    release.set()
+    for _ in range(100):
+        if not manager.preparing:
+            break
+        threading.Event().wait(.05)
+    state = manager.snapshot()
+    assert state['preparing'] is False and state['preparing_since'] is None
+    assert state['error'] == 'нет устройства'

@@ -490,7 +490,11 @@ UI → `ComputeManager` → `device_policy` → проверка реально�
 Ошибка подготовки в Auto ведёт к следующему кандидату; ручной выбор возвращает ошибку.
 Это правило относится к Whisper; диаризация и LLM сохраняют отдельные требования.
 
-- `GET /api/compute-settings`: настройка, capabilities, выбранный вариант, loading/error.
+- `GET /api/compute-settings` и `compute` в `/api/doctor`: настройка, capabilities,
+  выбранный вариант, `preparing`, `preparing_since` (Unix-время начала текущей загрузки,
+  `null` вне загрузки; повторный `prepare` во время загрузки его не меняет), `operation`, `error`.
+  Процента нет: OpenVINO не сообщает ход компиляции модели. UI по `preparing_since`
+  показывает таймер загрузки; устройство текущей попытки не отдаётся, оно видно в истории действий.
 - `POST /api/compute-settings`: только `speech_device=AUTO|NPU|GPU|CPU`, JSON ≤1 KiB.
   Файл: `runtime/workspace/.devcontainer/compute-settings.json`.
 - `POST /api/native/prepare`: фоновая загрузка выбранной модели, same-origin и instance token.
