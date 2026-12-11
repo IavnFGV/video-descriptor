@@ -5,6 +5,8 @@
    Every other stylesheet uses var(--vd-*). Bundled first by scripts/build-ui-css.py. */
 :root {
   color-scheme: light;
+  --vd-print-margin: 18mm;
+  --vd-print-border: 1px;
   /* Surfaces and text */
   --vd-canvas: #f5f6f6;
   --vd-surface: #fff;
@@ -262,6 +264,21 @@ body:has(>.vd-global-nav):has(>.sidebar-toggle){padding-top:calc(var(--vd-space-
 .vd-global-nav::before{content:'Video Descriptor';font-size:var(--vd-h3);font-weight:var(--vd-heading);margin:var(--vd-space-6) var(--vd-space-3)}
 body:has(>.vd-global-nav).sidebar-collapsed{max-width:var(--vd-page-max);padding-left:var(--vd-space-6)}
 body:has(>.vd-global-nav).sidebar-collapsed .vd-global-nav{display:none}
+}
+
+/* Source: design-system/notes-print.css */
+.notes-print{display:none}
+@media print{
+  @page notes-export{size:A4;margin:var(--vd-print-margin)}
+  html:has(.notes-print),body:has(>.notes-print){display:block;background:var(--vd-surface);margin:0;padding:0;max-width:none;overflow:visible;scrollbar-gutter:auto}
+  body:has(>.notes-print)>:not(.notes-print){display:none!important}
+  .notes-print{display:block;page:notes-export;overflow-wrap:anywhere}
+  .notes-print h2{break-before:page}
+  .notes-print h1,.notes-print h2,.notes-print h3{break-after:avoid}
+  .notes-print table{width:100%;table-layout:fixed;border-collapse:collapse}
+  .notes-print thead{display:table-header-group}
+  .notes-print th,.notes-print td{border:var(--vd-print-border) solid var(--vd-control);padding:var(--vd-space-2)}
+  .notes-print pre{max-height:none;overflow:visible;white-space:pre-wrap}
 }
 
 /* Source: design-system/editor.css */
