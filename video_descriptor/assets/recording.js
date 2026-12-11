@@ -55,8 +55,9 @@
   if(location.search.includes('folder=')||location.search.includes('job='))newNotes.hidden=true;
   const notesMenu=document.createElement('div');notesMenu.className='vd-actions';$('material-panel').append(notesMenu);
   notesMenu.id='recording-notes-actions';
-  const originalResponse=document.createElement('button');originalResponse.id='recording-original-response';originalResponse.type='button';originalResponse.className='vd-button vd-button--quiet vd-button--compact';originalResponse.textContent='Оригинальный ответ модели';originalResponse.disabled=true;originalResponse.setAttribute('aria-controls','report-editor');
-  notesMenu.append(originalResponse);
+  const originalResponse=document.createElement('button');originalResponse.id='recording-original-response';originalResponse.type='button';originalResponse.textContent='Оригинальный ответ модели';originalResponse.disabled=true;originalResponse.setAttribute('aria-controls','report-editor');
+  // «Действия с версией материала» (⋯) holds it next to deletion, per the notes contract; the row below stays empty.
+  notesMenu$.list.prepend(originalResponse);notesMenu.hidden=true;
   originalResponse.onclick=()=>{
     const frame=$('report-editor'),button=frame.contentDocument?.querySelector('[data-notes-view="model"]');
     if(!button)return;
@@ -397,8 +398,8 @@
     }
     return out;
   }
-    const rows=(snapshot?.speech||[]).filter(row=>Number.isFinite(row.start)&&row.start>=0),length=timelineDuration();
   function paintTimeline(){
+    const rows=(snapshot?.speech||[]).filter(row=>Number.isFinite(row.start)&&row.start>=0),length=timelineDuration();
     const speakerNames=snapshot?.speaker_names||{};
     const key=JSON.stringify([rows.map(row=>[row.start,row.end,row.speaker]),speakerNames,length]);
     if(key===timelineKey)return paintHead();timelineKey=key;timelineLength=length;

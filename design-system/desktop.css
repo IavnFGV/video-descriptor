@@ -77,7 +77,8 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .records-search>.vd-input{padding-left:34px}
 .records-refresh{width:var(--vd-control-height);padding:0}
 .records-refresh>svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.vd-desktop #records-view{max-width:1080px}
+/* The library uses the window width like the other pages; rows keep name left, state and length right. */
+.vd-desktop #records-view{max-width:none}
 .vd-desktop #bootstrap-notice{padding:var(--vd-space-3) var(--vd-space-4);background:var(--vd-warning-bg);border:0}
 /* Readiness is silent when everything works; it speaks only when action is needed. */
 #bootstrap-notice:not([data-state=attention]){display:none}
@@ -116,12 +117,12 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .vd-desktop #diagnostics-view .check{display:grid;grid-template-columns:minmax(170px,1fr) minmax(0,2fr);align-items:start;gap:var(--vd-space-4);padding:var(--vd-space-3) 0}
 .vd-desktop #diagnostics-view .check .vd-status{justify-self:start}
 .vd-desktop #readiness-panel{font-size:var(--vd-label)}
-.vd-desktop footer{display:none}
 /* The side panel is narrow: the state sits under its name instead of squeezing into a sliver column. */
 .vd-desktop #readiness-panel .check{grid-template-columns:minmax(0,1fr);gap:var(--vd-space-1);padding:var(--vd-space-2) 0}
 .vd-desktop #readiness-panel .check .vd-status{justify-self:start;max-width:100%;overflow-wrap:normal;word-break:normal}
 .vd-desktop .component-summary-value{display:flex;flex-wrap:wrap;align-items:center;gap:var(--vd-control-gap)}
 .vd-desktop .component-summary-row{align-items:center}
+.vd-desktop footer{display:none}
 /* The document header is short; primary content starts high in the window. */
 .vd-desktop.recording-workspace #workspace{margin:0 0 var(--vd-space-4)}
 .vd-desktop.recording-workspace .run-heading{margin-bottom:var(--vd-space-2)}

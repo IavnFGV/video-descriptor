@@ -302,3 +302,8 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .speaker-timeline .tone-7,.speaker-timeline-names .tone-7{fill:var(--vd-speaker-7);--tone:var(--vd-speaker-7)}
 .speaker-timeline .tone-8,.speaker-timeline-names .tone-8{fill:var(--vd-speaker-8);--tone:var(--vd-speaker-8)}
 @media(forced-colors:active){.speaker-timeline-head{background:Highlight}}
+/* Rename: the field and its button share one row; the status line goes underneath. */
+#source-title-form{grid-template-columns:minmax(0,var(--vd-form-width)) auto;align-items:end;gap:var(--vd-control-gap) var(--vd-control-gap);justify-content:start}
+#source-title-form>label{grid-column:1}#source-title-form>button{grid-column:2;width:auto}#source-title-form>p{grid-column:1/-1;margin:0}
+#source-title-form>p:empty{display:none}
+@media(max-width:700px){#source-title-form{grid-template-columns:minmax(0,1fr)}#source-title-form>button{grid-column:1;justify-self:start}}

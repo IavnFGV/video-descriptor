@@ -200,7 +200,8 @@
     if (currentFolder !== snapshot.folder) {
       if (currentFolder !== null) variant = '';
       currentFolder = snapshot.folder;
-      $('source-title').value = snapshot.title || '';
+      // Start from the name already shown above, so renaming edits it instead of an empty field.
+      $('source-title').value = snapshot.title || (snapshot.filename ? String(snapshot.filename).replace(/\.[^.\s]{1,5}$/, '') : snapshot.display_title || '');
       window.studioDraft.restore($('source-title-form'));
       $('source-title-status').textContent = '';
       $('notes-settings').open = !snapshot.report_url;

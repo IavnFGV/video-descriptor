@@ -453,11 +453,12 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             sys.exit(0)
         if '--notes-menu-only' in sys.argv:
             c.click('#workspace-tab-notes')
-            assert evaluate('document.querySelector("#recording-original-response").closest("#recording-notes-actions")!==null')
+            assert evaluate('document.querySelector("#recording-original-response").closest(".version-menu")?.contains(document.querySelector("#delete-notes"))')
             assert evaluate('!document.querySelector("#report-editor").contentDocument.querySelector("[data-notes-view=model]").checkVisibility()')
             assert evaluate('[...document.querySelector("#report-editor").contentDocument.querySelectorAll(".notes-toolbar button")].filter(x=>x.checkVisibility()).length')==2
             evaluate('document.querySelector("#report-editor").contentDocument.querySelector(".CodeMirror").CodeMirror.replaceRange(" Unsaved edit",{line:0,ch:0})')
             assert evaluate('document.querySelector("#report-editor").contentWindow.notesEditorDirty()')
+            evaluate('document.querySelector("#recording-original-response").closest("details").open=true')
             c.click('#recording-original-response')
             assert evaluate('!document.querySelector("#report-editor").contentDocument.querySelector("#model-material").hidden')
             assert evaluate('document.querySelector("#report-editor").contentWindow.notesEditorDirty()')
