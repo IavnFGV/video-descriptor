@@ -66,7 +66,24 @@ def variants(root, *, folder='', job=''):
                             'model': settings.get('model', ''), 'created': created,
                             'result_kind': settings.get('result_kind', 'notes'),
                             'speech_folder': directory.name})
+    from .projects import source_key
+    from .projects import state as project_state
+    key = source_key(root, str(source))
+    projects = project_state(root)
+    current = next((item for item in projects['projects'] if any(part['video'] == key for part in item['parts'])), None)
+    project = None
+    if current:
+        index = next(number for number, part in enumerate(current['parts']) if part['video'] == key)
+        parts = current['parts']
+
+        def neighbour(position):
+            part = parts[position] if 0 <= position < len(parts) else None
+            return {'name': part['name'], 'url': part['url']} if part and part.get('available') else None
+        project = {'id': current['id'], 'title': current['title'], 'index': index + 1, 'count': len(parts),
+                   'previous': neighbour(index - 1), 'next': neighbour(index + 1)}
     return {'folder': folder, 'filename': source.name, 'video_url': video_url(root, str(source)),
+            'source': key, 'project': project, 'project_revision': projects['revision'],
+            'projects': [{'id': item['id'], 'title': item['title']} for item in projects['projects']],
             'active_job': {**{key: active.get(key) for key in ('id', 'folder', 'status', 'task')},
                            'result_kind': active.get('construction', {}).get('result_kind', 'notes')} if active else None,
             'speech': sorted(speech, key=lambda x: x['created'], reverse=True),

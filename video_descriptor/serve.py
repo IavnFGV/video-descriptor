@@ -24,11 +24,16 @@ from .live import runs, snapshot
 
 def list_jobs(root):
     """Stored jobs for the library, with the media duration from the recording manifest."""
+    from .projects import membership, source_key
     result = []
+    members = membership(root)
     for path in jobs_dir(root).glob("*/job.json"):
         job = read_json(path, {})
         if job.get("status") == "deleted":
             continue
+        project = members.get(source_key(root, job.get("video")))
+        if project:
+            job = {**job, "project": project}
         folder = job.get("folder")
         if isinstance(folder, str) and folder and Path(folder).name == folder:
             manifest = read_json(root / "output" / folder / "manifest.json", {})
@@ -114,9 +119,9 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        if path == "/create" or path.startswith("/studio-assets/"):
-            name = "create.html" if path == "/create" else path.removeprefix("/studio-assets/")
-            if name not in ("create.html", "create.js", "create.css", "studio.js", "studio-drafts.js", "report-embed.js", "editor.js", "editor.css", "speech-edit.js", 'construction.js', 'recording.js', 'workspace-view.js', 'desktop-shell.js'):
+        if path in ("/create", "/project") or path.startswith("/studio-assets/"):
+            name = {"/create": "create.html", "/project": "project.html"}.get(path) or path.removeprefix("/studio-assets/")
+            if name not in ("create.html", "project.html", "project.js", "create.js", "create.css", "studio.js", "studio-drafts.js", "report-embed.js", "editor.js", "editor.css", "speech-edit.js", 'construction.js', 'recording.js', 'workspace-view.js', 'desktop-shell.js'):
                 return self.send_error(404)
             body = files("video_descriptor").joinpath("assets", name).read_bytes()
             self.send_response(200)
@@ -182,6 +187,9 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                                                            job=params.get('job', [''])[0]))
                 if path == "/api/jobs":
                     return self.json_response(200, list_jobs(root))
+                if path == "/api/projects":
+                    from .projects import state as project_state
+                    return self.json_response(200, project_state(root))
                 if path == "/api/thumbnail":
                     from .thumbnails import thumbnail
                     image = thumbnail(root, params.get("job", [""])[0])
@@ -315,6 +323,17 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
             except EditConflict as exc:
                 return self.json_response(409, {'error': str(exc)})
             except (ValueError, OSError, TypeError, KeyError) as exc:
+                return self.json_response(400, {'error': str(exc)})
+        if path == '/api/projects':
+            try:
+                from .projects import change
+                length = int(self.headers.get('Content-Length', '0'))
+                if self.headers.get_content_type() != 'application/json' or not 0 < length <= 400_000:
+                    raise ValueError('Недопустимый размер запроса')
+                return self.json_response(200, change(Path(self.directory).resolve(), json.loads(self.rfile.read(length))))
+            except EditConflict as exc:
+                return self.json_response(409, {'error': str(exc)})
+            except (ValueError, OSError, TypeError) as exc:
                 return self.json_response(400, {'error': str(exc)})
         if path in ('/api/delete-version', '/api/delete-notes'):
             try:
