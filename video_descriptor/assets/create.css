@@ -457,6 +457,8 @@ html[data-workspace-layout=stacked] .recording-workspace.has-recording #stage-sp
 html[data-view-video=false] .recording-workspace.has-recording #stage-speech{grid-column:1;grid-row:1}
 html[data-view-video=false] .recording-workspace #shared-player,
 html[data-view-speakers=false] .recording-workspace #recording-diarize,
+#speaker-names .speaker-name-row{display:flex;gap:var(--vd-space-2);align-items:end}
+#speaker-names .speaker-name-row label{flex:1;min-width:0}
 html[data-view-speakers=false] .recording-workspace #toggle-speaker-names,
 html[data-view-speakers=false] .recording-workspace #speaker-settings,
 html[data-view-speakers=false] .recording-workspace #speech-feed .speaker-controls:not(:has(.speaker-name-input:not([hidden]))) .speaker-select,
@@ -536,6 +538,9 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .recording-workspace .subtitle-tools .vd-button,.recording-workspace .subtitle-tools select{min-height:var(--vd-compact-height);font-size:var(--vd-label)}
 .transcript-view-tools,.subtitle-history{display:flex;align-items:center;gap:var(--vd-space-1);flex-wrap:wrap;margin:0}
 .recording-workspace .subtitle-tools #speech-count{order:5;margin-left:auto;background:none;padding:0 var(--vd-space-2)}
+.recording-workspace .subtitle-tools #suspicious-nav{order:4;display:inline-flex;align-items:center;gap:var(--vd-space-1)}
+.recording-workspace .subtitle-tools #suspicious-nav[hidden]{display:none}
+.recording-workspace .subtitle-tools #suspicious-count{background:none;padding:0}
 .recording-workspace .subtitle-tools .export-menu{order:6}
 .recording-workspace .subtitle-tools>.vd-help:empty{display:none}
 .recording-workspace .subtitle-tools>.vd-help{order:7;flex-basis:100%;text-align:right}
@@ -565,8 +570,10 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .recording-workspace .utterance{isolation:isolate;background:none}
 .recording-workspace .utterance::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,var(--vd-accent-tint) 60%,transparent);opacity:0;pointer-events:none;transition:opacity var(--vd-duration-slow) var(--vd-ease-standard)}
 .recording-workspace .utterance.active::before{opacity:1}
+.recording-workspace .utterance.current::before{opacity:1}
 .recording-workspace .utterance.reply-new{animation:vd-enter var(--vd-duration-medium) var(--vd-ease-enter)}
 /* High contrast drops the tinted wash: the active reply keeps a Highlight bar at its start edge instead. */
+@media(forced-colors:active){.recording-workspace .utterance.current::before{forced-color-adjust:none;inset:0 auto 0 0;width:var(--vd-space-1);background:Highlight}}
 @media(forced-colors:active){.recording-workspace .utterance.active::before{forced-color-adjust:none;inset:0 auto 0 0;width:var(--vd-space-1);background:Highlight}}
 .recording-workspace .reply-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--vd-space-1);min-width:0;margin:0;font-size:var(--vd-label)}
 .recording-workspace .utterance>p,.recording-workspace .unresolved-interval>p{grid-column:2;margin:0;padding:2px 0}
