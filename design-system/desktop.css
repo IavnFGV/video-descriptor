@@ -4,6 +4,9 @@
 .desktop-header .sidebar-toggle svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6}
 .desktop-header>p{display:none}
 .desktop-app-caption{margin-left:auto;color:var(--vd-muted);font-size:var(--vd-caption);white-space:nowrap;font-variant-numeric:tabular-nums}
+.desktop-brand{display:inline-flex;flex:none;margin-right:var(--vd-space-2)}
+.desktop-brand rect{fill:var(--vd-accent)}
+.desktop-brand path{fill:none;stroke:var(--vd-inverse)}
 /* Menu titles sit on the content grid: the first title's text aligns with the page edge. */
 .desktop-menu-bar>:first-child:is(details)>summary,.desktop-menu-bar>:first-child:is(button){margin-left:calc(-1 * var(--vd-space-3))}
 /* Readiness appears in the header only when it needs attention; diagnostics has the details. */

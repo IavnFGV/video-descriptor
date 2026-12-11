@@ -57,6 +57,10 @@
     }
     // Retain legacy IDs for their existing handlers, but no second navigation surface.
     if($('sidebar-toggle'))$('sidebar-toggle').hidden=true;
+    // Brand mark on the left: a decorative waveform glyph plus the product name; the version lives in the caption and «О программе».
+    const mark=document.createElement('span');mark.className='desktop-brand';mark.setAttribute('aria-hidden','true');
+    mark.innerHTML='<svg viewBox="0 0 20 20" width="20" height="20"><rect width="20" height="20" rx="5"/><path d="M5 10v0M8 7v6M11 5v10M14 8v4" stroke-width="2" stroke-linecap="round"/></svg>';
+    if(!header.querySelector('.desktop-brand'))header.prepend(mark);
     const bar=document.createElement('nav');bar.className='desktop-menu-bar';bar.setAttribute('aria-label','Команды приложения');header.append(bar);
     function menu(id,title){
       const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div');
@@ -94,7 +98,7 @@
     about.querySelector('button').onclick=()=>about.close();about.addEventListener('close',()=>{(helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();});document.body.append(about);
     // The readiness summary speaks in the header only when something needs attention.
     const summary=document.querySelector('.sidebar .system-summary');if(summary)header.append(summary);
-    const caption=document.createElement('span');caption.className='desktop-app-caption';caption.textContent='Video Descriptor';header.append(caption);
+    const caption=document.createElement('span');caption.className='desktop-app-caption';header.append(caption);
     const feedback=document.createElement('p');feedback.className='desktop-command-status';feedback.setAttribute('role','status');header.after(feedback);
     const connection=document.createElement('p');connection.className='desktop-environment-status';connection.hidden=true;header.after(connection);
     const connectionText=document.createElement('span');connectionText.setAttribute('role','status');
@@ -220,7 +224,7 @@
       bar.hidden=value.kind==='offline';
       help.details.hidden=confirmedKind!=='windows';helpAction.hidden=confirmedKind==='windows';
       if(helpFocused&&!document.activeElement.checkVisibility())(helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();
-      caption.textContent=versionLabel(value.health)||'Video Descriptor';
+      caption.textContent=value.health?.version?'v'+value.health.version:'';caption.title=versionLabel(value.health)||'Video Descriptor';
       for(const a of document.querySelectorAll('[data-desktop-command]')){
         const href=route(a.dataset.desktopCommand);a.hidden=!href;if(href){if(a.tagName==='A')a.href=href;else a.dataset.href=href;}
       }
