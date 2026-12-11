@@ -193,6 +193,13 @@ def main():
                             t.click();return t.textContent.trim()}})()''')
                         time.sleep(0.8)
                         shot(c, args.output, f'{name}-{index + 1}-{width}', report, width, label)
+                    if name == 'workspace':
+                        # Find and replace bar over the transcript with highlighted matches.
+                        c.evaluate('''(()=>{document.querySelector('#workspace-tab-transcript').click();transcriptFind.open(true);
+                            const q=document.querySelector('#find-query');q.value='план';q.dispatchEvent(new Event('input'));
+                            document.querySelector('#find-replacement').value='график'})()''')
+                        time.sleep(0.5)
+                        shot(c, args.output, f'{name}-find-{width}', report, width, 'Найти и заменить')
         finally:
             child.kill()
             child.wait(10)

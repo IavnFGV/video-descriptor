@@ -438,6 +438,49 @@ keys и так выключены. Сочетания не меняют «Сле
 окружениях с шапкой; прямая кнопка «Справка» shared web удалена. File-отчёты не
 подключают `playback.js`, а шапка file-отчёта скрыта.
 
+11.12.2026: поиск и замена в расшифровке (`find-replace.js`, подключается только в
+`/create` после `playback.js`; добавлен в статический allowlist `serve.py`). Ctrl+F /
+Ctrl+H по `event.code` (KeyF/KeyH, в русской раскладке А/Р) в фазе захвата на `window`,
+только с Ctrl без Shift/Alt/Meta, при `body.has-recording`, видимой секции расшифровки и
+без открытого модального dialog; иначе сочетание не перехватывается. Открытие
+раскрывает `#transcript-disclosure`, переносит в поле выделенный в расшифровке или в поле
+правки текст (одна строка до 200 символов). `#transcript-find` (`role=search`):
+`#find-query`, `#find-count` (`role=status`, «N из M» / «Нет совпадений»), ↑/↓,
+`#find-case`, `#find-word`, «Замена» (`aria-expanded`, `aria-controls=find-replace-row`),
+закрытие; `#find-replace-row`: `#find-replacement`, «Заменить», «Заменить все»,
+`#find-result` (`role=status`). Кнопка `#transcript-find-open` «Найти» добавляется в
+`.subtitle-tools`. Enter / Shift+Enter в поле поиска и F3 / Shift+F3 при открытой
+панели — следующее/предыдущее с переходом по кругу; Enter в поле замены — «Заменить»;
+Escape в панели закрывает её, снимает подсветку и возвращает фокус на прежний элемент
+(если его перерисовали — на «Найти»). Ищется только текст реплик
+(`[data-speech-index] .subtitle-original`, видимый); перевод, время, участники и
+участки без таймкодов не ищутся. Без «Учитывать регистр» сравнение по символам в
+нижнем регистре с ё=е (длина строки сохраняется, смещения совпадают); с ним — точное.
+«Целое слово»: соседние символы не буква, цифра или `_` (`\p{L}\p{N}_`). Совпадения
+не перекрываются. Подсветка — `CSS.highlights` `vd-find` и `vd-find-current`
+(priority 1); список реплик не перерисовывается, `MutationObserver` на `#speech-feed`
+пересчитывает диапазоны в следующем кадре после опроса, сохранения или открытия поля
+правки. Текущее совпадение — первое не раньше запомненного места (реплика, смещение);
+при открытии без него — первая видимая в списке реплика. Переход прокручивает
+`#speech-feed` к совпадению, вызывает `recordingUI.pauseLink()` (как ручная прокрутка;
+«Вернуться к текущему моменту») и снимает `#follow`. Без Highlight API текущее
+совпадение выделяется selection.
+Замена: `settleReplyEdit()` дожидается сохранения, начатого уходом из поля правки; если
+поле правки, диалог реплики или выбор участника остаются открытыми, замена не
+выполняется («Сначала сохраните или отмените правку реплики») и запрос не
+отправляется. Затем `replaceReplyTexts([{element,text}])` из `speech-edit.js` сверяет,
+что элементы отрисованы из одного снимка и их текст равен тексту реплики, и одним
+общим `post()` отправляет POST `/api/speech-edit` `{folder,revision,action:'replace',
+changes:[{index,text}]}` с `edit_revision` показанного снимка. `post()` сверяет revision
+с сервером и записывает одну запись истории ↶/↷ (restore). Backend под `EDIT_LOCK`
+проверяет revision, непустой список не длиннее числа реплик, уникальные целые index,
+непустой текст до 100 000 символов (обрезка пробелов, как у edit) и меняет только
+`text`: id, start/end (в т. ч. `end=-1`), speaker и переводы не меняются; ошибка не
+пишет ничего. «Заменить все» — одна запись и один шаг отмены; реплика, которая стала
+бы пустой, пропускается с указанием в итоге. Ошибка (конфликт revision и т. п.)
+оставляет запрос, замену, флажки и панель. Событие — прежнее `transcript_edited`
+без текста; поисковый запрос не отправляется и не пишется в журнал или storage.
+
 22.10.2026: единая расшифровка использует существующий enableQuickReplyEdit,
 createSpeakerName/createSpeakerSelect. Live snapshot добавляет speech_edit_revision
 и speaker_options из editable_result; UI отправляет реальные index/revision без
@@ -523,7 +566,7 @@ Checkbox меню «Вид» возвращает совместимый реж�
 | Навигация studio.js | query `job`, `folder`, `stage`, `report`; tabs source/speech/notes; `window.studioUI` | aria tabs и keyboard, dirty guard report iframe, reportVariant/resetReport/refreshReport |
 | Источник create.js | GET `/api/speech-inventory`, `/api/runs`; POST `/api/speech-run` существующий video или POST `/api/upload` File | альтернативный источник data и версионность; media options; параметры зависят от текущего speech/construction выбора |
 | Результат | GET `/api/job?id=`, `/api/progress?job|folder`, `/api/request`; construction-ready/started | selected snapshot, previous_report_url во время нового notes, video sync/follow, translation blocks |
-| Правка speech-edit.js | POST `/api/speech-edit` `{folder,revision,index,action,text,speaker,translation}` + `start,end` при edit; `at,right_text,right_speaker,right_translation` при split | optimistic concurrency; граница внутри интервала; переводы переносятся вручную; ошибки оставляют dialog или поле правки на месте открытыми с введённым текстом |
+| Правка speech-edit.js | POST `/api/speech-edit` `{folder,revision,index,action,text,speaker,translation}` + `start,end` при edit; `at,right_text,right_speaker,right_translation` при split; `{folder,revision,action:'replace',changes:[{index,text}]}` при поиске и замене | optimistic concurrency; граница внутри интервала; переводы переносятся вручную; ошибки оставляют dialog или поле правки на месте открытыми с введённым текстом |
 | Имена / повтор речи | POST `/api/speech-names` `{folder,speaker_names}`; `/api/speech-run` `{video,title,engine,mode:audio,speech_only:true}` | старые результаты сохраняются, speaker ids стабильны |
 | Перевод / подключения | GET/POST `/api/translation-settings`; GET `/api/gemini-models` | ключ не возвращается клиенту; `gemini_consent` — одна галочка для обоих тарифов; изменения следующих блоков не переписывают готовые |
 | Construction | GET/POST `/api/construction-settings`; GET `/api/construction-models?provider=`; POST `/api/construction-plan`, `/api/notes-run` `{folder,settings}` | input/material/provider/model/strategy/grouping/context_tokens/output_tokens/chunk_seconds/max_chunk_seconds/max_chunk_chars/prompt; numeric типы; plan version stale guard; construction-settings-snapshot |

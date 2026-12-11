@@ -28,6 +28,8 @@
   --vd-danger-bg: #fbeceb;
   --vd-info: #2d5f9e;
   --vd-info-bg: #ebf1f9;
+  /* Search matches in text (::highlight); the current match uses the accent */
+  --vd-mark: #f4d98a;
   /* Stable participant colours; each passes 4.5:1 as text on surface */
   --vd-speaker-1: #2d5f9e;
   --vd-speaker-2: #a24a12;

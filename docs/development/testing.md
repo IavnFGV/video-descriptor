@@ -36,7 +36,7 @@ are unaffected. Platform-dependent skips remain in effect.
 | --- | --- |
 | Timestamps, chunks and resume | `test_speech_npu.py`, `test_whisper_http.py`, `test_whisper_resume.py`, `test_chunks.py` |
 | Device/setup | `test_device_policy.py`, `test_diarization_setup.py`, `test_component_manager.py` |
-| Editors and variants | `test_speech.py`, `test_speech_undo.py`, `test_editor.py`, `test_recording.py`, `test_versions.py` |
+| Editors and variants | `test_speech.py`, `test_speech_undo.py`, `test_speech_replace.py`, `test_find_replace.py`, `test_editor.py`, `test_recording.py`, `test_versions.py` |
 | Queue and locks | `test_jobs_live.py`, `test_job_stop.py`, `test_progress_locking.py` |
 | Recovery/model responses | `test_construction_recovery.py`, `test_gemini_retry.py`, `test_translation_settings.py`, `test_lmstudio.py`, `test_model_behavior.py` |
 | Audit | `test_action_journal.py`, `test_request_journal.py` |

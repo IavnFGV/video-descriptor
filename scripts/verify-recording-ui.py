@@ -250,6 +250,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             from inline_reply_checks import run
             run(c, wait_for, root, out)
             raise SystemExit(0)
+        if '--find-replace-only' in sys.argv:
+            from find_replace_checks import run
+            run(c, wait_for, root, out)
+            raise SystemExit(0)
         if '--playback-only' in sys.argv:
             from playback_checks import run
             run(c, wait_for, workspace_ready, out)
