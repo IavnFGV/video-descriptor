@@ -54,54 +54,134 @@
   };
   let editing=false;
   window.speechReplyEditing=()=>editing;
-  let hoveredReply=null,quickEdit=null;
-  window.mayLeaveQuickReply=async()=>!quickEdit||(!quickEdit.saving()&&(!quickEdit.dirty()||await window.confirmDiscard('Текст реплики ещё не сохранён. Закрыть без сохранения?')));
-  window.closeQuickReplyEdit=()=>quickEdit?.close();
-  let controlTimer;
-  document.addEventListener('keydown',e=>{clearTimeout(controlTimer);if(e.key==='Control'&&!e.repeat)controlTimer=setTimeout(()=>hoveredReply?.(),220);});
-  document.addEventListener('keyup',e=>{if(e.key==='Control')clearTimeout(controlTimer);});
-  window.enableQuickReplyEdit = function(text, original, index, onSave){
+  // In-place reply editing. Caret placement and the keyboard flow (Enter/Tab/arrows move between
+  // replies, blur saves, Escape cancels) follow Vibe (MIT, github.com/thewh1teagle/vibe,
+  // desktop/src/pages/main/components/segment-editor.tsx); see vibe-LICENSE.txt.
+  let quickEdit=null,pendingOpen=null;
+  const quickOpeners=new WeakMap();
+  window.mayLeaveQuickReply=async()=>{
+    if(!quickEdit)return true;
+    // A save started by leaving the field finishes first; a failed one keeps the editor and its text.
+    const pending=quickEdit.pending();if(pending){await pending;return window.mayLeaveQuickReply();}
+    return !quickEdit.dirty()||await window.confirmDiscard('Текст реплики ещё не сохранён. Закрыть без сохранения?');
+  };
+  window.closeQuickReplyEdit=()=>quickEdit?.close(false);
+  const quickReplies=()=>[...document.querySelectorAll('[data-quick-reply]')].filter(node=>node.checkVisibility?.()!==false);
+  function textOffset(element,container,offset){
+    if(!container||!element.contains(container))return null;
+    const measure=document.createRange();measure.selectNodeContents(element);
+    try{measure.setEnd(container,offset);}catch(_error){return null;}
+    return measure.toString().length;
+  }
+  // A drag-selection inside the reply carries into the field; a plain click puts the caret where it landed.
+  function caretFromClick(element,event){
+    const selection=document.getSelection();
+    if(selection?.rangeCount&&!selection.isCollapsed){
+      const range=selection.getRangeAt(0),start=textOffset(element,range.startContainer,range.startOffset),end=textOffset(element,range.endContainer,range.endOffset);
+      if(start!=null&&end!=null)return {start,end};
+    }
+    let container=null,offset=0;
+    if(document.caretRangeFromPoint){const range=document.caretRangeFromPoint(event.clientX,event.clientY);if(range){container=range.startContainer;offset=range.startOffset;}}
+    else if(document.caretPositionFromPoint){const position=document.caretPositionFromPoint(event.clientX,event.clientY);if(position){container=position.offsetNode;offset=position.offset;}}
+    const at=textOffset(element,container,offset);
+    return at==null?'end':{start:at,end:at};
+  }
+  function openQuickReply(position,caret){
+    const target=quickReplies()[position],opener=target&&quickOpeners.get(target);
+    if(opener)opener(caret);
+    return Boolean(opener);
+  }
+  window.enableQuickReplyEdit = function(text, original, index, onSave, play){
     const row=original.segments[index];
-    text.title='Ctrl + наведение — быстро исправить текст';text.tabIndex=0;
-    const open=()=>{
+    text.dataset.quickReply='';text.tabIndex=0;
+    text.title=play?'Щёлкните, чтобы исправить текст. Ctrl+щелчок — слушать с этой реплики':'Щёлкните, чтобы исправить текст';
+    const open=(caret='end')=>{
       if(editing||!text.isConnected)return;
       window.recordingUI?.pauseLink();
-      editing=true;hoveredReply=null;
+      editing=true;
       const panel=document.createElement('div'),input=document.createElement('textarea'),actions=document.createElement('div');
       const save=document.createElement('button'),cancel=document.createElement('button'),feedback=document.createElement('p');
-      panel.className='quick-reply-editor';input.className='vd-textarea';input.value=row.text;
-      input.setAttribute('aria-label','Текст реплики '+stamp(row.start));actions.className='vd-actions';
+      panel.className='quick-reply-editor';panel.dataset.quickReply='';
+      input.className='vd-textarea';input.rows=1;input.value=row.text;
+      input.setAttribute('aria-label','Текст реплики '+stamp(row.start));
+      input.title='Enter — сохранить и перейти к следующей, Shift+Enter — новая строка, Esc — отменить';
+      actions.className='vd-actions';actions.hidden=true;
       save.type=cancel.type='button';save.className='vd-button vd-button--primary';cancel.className='vd-button';
-      save.textContent='Сохранить';cancel.textContent='Отмена';feedback.setAttribute('role','status');feedback.className='vd-error';
-      let saving=false;
-      let localTouched=false;input.addEventListener('input',()=>{localTouched=true;});
-      const beforeUnload=e=>{if(input.value!==row.text){e.preventDefault();e.returnValue='';}};
+      save.textContent='Сохранить';cancel.textContent='Отмена';feedback.setAttribute('role','status');feedback.className='vd-error';feedback.hidden=true;
+      // settled: the edit already ended, so a following blur must not save again.
+      let saving=null,settled=false,failed=false,localTouched=false;
+      const grow=()=>{input.style.height='auto';input.style.height=input.scrollHeight+'px';};
+      input.addEventListener('input',()=>{localTouched=true;grow();});
+      const dirty=()=>input.value.trim()!==row.text.trim();
+      const beforeUnload=e=>{if(dirty()){e.preventDefault();e.returnValue='';}};
       window.addEventListener('beforeunload',beforeUnload);
-      const close=()=>{editing=false;quickEdit=null;window.removeEventListener('beforeunload',beforeUnload);panel.replaceWith(text);text.focus({preventScroll:true});};
-      quickEdit={close,dirty:()=>input.value!==row.text,saving:()=>saving};
-      cancel.onclick=()=>{if(!saving)close();};
-      save.onclick=async()=>{
-        if(saving)return;if(!input.value.trim()){feedback.textContent='Введите текст реплики.';input.focus();return;}
-        saving=true;save.disabled=cancel.disabled=true;input.disabled=true;panel.setAttribute('aria-busy','true');feedback.textContent='Сохраняем…';
-        try{
-          const saved=await post('/api/speech-edit',{folder:original.folder,revision:original.edit_revision,index,action:'edit',
-            text:input.value,speaker:row.speaker,translation:original.translations?.[row.id||`s${index+1}`]||''});
-          close();onSave(saved);
-        }catch(e){feedback.textContent=e.message;}
-        finally{saving=false;save.disabled=cancel.disabled=false;input.disabled=false;panel.removeAttribute('aria-busy');}
+      const close=(focusText=true)=>{
+        settled=true;editing=false;quickEdit=null;window.removeEventListener('beforeunload',beforeUnload);
+        panel.replaceWith(text);if(focusText)text.focus({preventScroll:true});
       };
+      quickEdit={close,dirty,pending:()=>saving};
+      const position=()=>quickReplies().indexOf(panel);
+      // direction: 1 next, -1 previous, 0 stay. Empty or unchanged text closes without saving.
+      const commit=(direction=0,focusText=true,blurTarget=null)=>{
+        if(settled||saving)return saving;
+        const value=input.value.trim(),from=position();
+        if(!value||value===row.text.trim()){
+          close(focusText&&!direction);
+          if(direction&&!openQuickReply(from+direction,direction>0?'start':'end'))text.focus({preventScroll:true});
+          return null;
+        }
+        failed=false;input.readOnly=true;panel.setAttribute('aria-busy','true');feedback.hidden=true;
+        saving=(async()=>{
+          try{
+            const saved=await post('/api/speech-edit',{folder:original.folder,revision:original.edit_revision,index,action:'edit',
+              text:value,speaker:row.speaker,translation:original.translations?.[row.id||`s${index+1}`]||''});
+            saving=null;close(false);onSave(saved);
+            const next=pendingOpen;pendingOpen=null;
+            if(next)openQuickReply(next.position,next.caret);
+            else if(direction)openQuickReply(from+direction,direction>0?'start':'end');
+            else if(blurTarget?.isConnected)blurTarget.focus({preventScroll:true});
+            return true;
+          }catch(e){
+            // The typed text stays in the field; Enter or «Сохранить» retries, Escape discards.
+            failed=true;pendingOpen=null;feedback.textContent=e.message;feedback.hidden=false;actions.hidden=false;
+            return false;
+          }finally{saving=null;input.readOnly=false;panel.removeAttribute('aria-busy');}
+        })();
+        return saving;
+      };
+      cancel.onclick=()=>{if(!saving)close();};
+      save.onclick=()=>commit(0);
+      // Leaving the field saves; switching windows or the discard question opening over it does not.
+      input.onblur=e=>{if(!failed&&!discardDialog&&document.hasFocus())commit(0,false,e.relatedTarget);};
       input.onkeydown=e=>{
         if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!localTouched&&!saving){
           const binding=[...historyBindings].find(([root])=>root.contains(panel))?.[1],state=binding&&historyFor(binding.folder);
-          if(state&&(e.shiftKey?state.redo:state.undo).length){e.preventDefault();e.stopPropagation();close();speechHistoryStep(binding,e.shiftKey);return;}
+          if(state&&(e.shiftKey?state.redo:state.undo).length){e.preventDefault();e.stopPropagation();close(false);speechHistoryStep(binding,e.shiftKey);return;}
         }
-        if(e.key==='Escape'){e.preventDefault();cancel.click();}if(e.key==='Enter'&&e.ctrlKey){e.preventDefault();save.click();}
+        if(e.isComposing)return;
+        if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!saving)close();return;}
+        if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();commit(e.ctrlKey||e.metaKey?0:1);return;}
+        if(e.key==='Tab'&&!e.ctrlKey&&!e.altKey){e.preventDefault();commit(e.shiftKey?-1:1);return;}
+        const atStart=input.selectionStart===0&&input.selectionEnd===0,atEnd=input.selectionStart===input.value.length&&input.selectionEnd===input.value.length;
+        if(e.key==='ArrowUp'&&atStart&&!e.shiftKey){e.preventDefault();commit(-1);}
+        else if(e.key==='ArrowDown'&&atEnd&&!e.shiftKey){e.preventDefault();commit(1);}
       };
-      actions.append(save,cancel);panel.append(input,actions,feedback);text.replaceWith(panel);input.focus({preventScroll:true});
+      actions.append(save,cancel);panel.append(input,actions,feedback);text.replaceWith(panel);grow();
+      const length=input.value.length,range=caret==='start'?{start:0,end:0}:caret==='end'?{start:length,end:length}:caret;
+      input.focus({preventScroll:true});input.setSelectionRange(Math.min(range.start,length),Math.min(range.end,length));
+      panel.scrollIntoView({block:'nearest'});
     };
-    text.onpointerenter=e=>{hoveredReply=open;if(e.ctrlKey)open();};
-    text.onpointerleave=()=>{if(hoveredReply===open)hoveredReply=null;};
-    text.onkeydown=e=>{if(e.key==='Enter'&&e.ctrlKey){e.preventDefault();open();}};
+    quickOpeners.set(text,open);
+    text.onclick=e=>{
+      if(e.button!==0)return;
+      // With a modifier the click plays from the reply instead of editing it.
+      if(e.ctrlKey||e.metaKey||e.altKey){e.preventDefault();play?.();return;}
+      const caret=caretFromClick(text,e);
+      // The previous reply is still saving after its blur: open this one once that save succeeds.
+      if(quickEdit?.pending())pendingOpen={position:quickReplies().indexOf(text),caret};
+      else open(caret);
+    };
+    text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.altKey){e.preventDefault();open('end');}};
   };
   function speakerActionIcon(path){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');

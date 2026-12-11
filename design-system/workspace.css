@@ -267,8 +267,8 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .recording-workspace :is(.utterance,.unresolved-interval):is(:hover,:focus-within) .edit-subtitle,.recording-workspace .edit-subtitle:focus-visible{opacity:1}
 .recording-workspace .speaker-name-input{width:180px;max-width:100%;min-height:var(--vd-compact-height)}
 .recording-workspace .speaker-controls>.vd-help:empty{display:none}
-.recording-workspace .quick-reply-editor{grid-column:2;margin:var(--vd-space-2) 0}
-.recording-workspace .quick-reply-editor textarea{width:100%;min-height:96px;font-size:var(--vd-body);line-height:1.55}
+.recording-workspace .quick-reply-editor{grid-column:2}
+.recording-workspace .quick-reply-editor textarea{min-height:0;padding:1px var(--vd-space-1);resize:none;overflow:hidden;font:inherit;line-height:inherit}
 .recording-workspace .quick-reply-editor .vd-actions{margin-top:var(--vd-space-2)}
 .recording-workspace .utterance>p[tabindex]:hover{cursor:text}
 .recording-workspace .utterance[data-tone="1"]{--speaker:var(--vd-speaker-1)}

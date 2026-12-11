@@ -541,7 +541,8 @@
         if(editable)heading.append(window.createSpeakerSelect(original,index,onSave,true));
         else if(source.speaker)heading.append(text('strong',snapshot.speaker_names[source.speaker]||source.speaker));
         const content=text('p',source.text,'subtitle-original');
-        if(editable)window.enableQuickReplyEdit(content,original,index,saved=>{onSave(saved);$('speech-feed').querySelector('[data-speech-index="'+index+'"]')?.querySelector('.subtitle-original')?.focus({preventScroll:true});});
+        if(editable)window.enableQuickReplyEdit(content,original,index,saved=>{onSave(saved);$('speech-feed').querySelector('[data-speech-index="'+index+'"]')?.querySelector('.subtitle-original')?.focus({preventScroll:true});},
+          ()=>{jump(source.start);video.play().catch(()=>{});});
         heading.append(tools);row.append(heading,content);
         if(source.translation!=null)row.append(text('p',source.translation,'subtitle-ru'));
         if (snapshot.speech_editor_url) {

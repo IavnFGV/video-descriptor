@@ -92,7 +92,7 @@ summary:focus-visible,.nav-item:focus-visible,.brand:focus-visible,.job:focus-vi
 
 .speaker-name,.speaker-assignment{display:inline-flex;align-items:center;gap:var(--vd-space-1)}.speaker-name svg,.speaker-assignment svg{width:16px;height:16px;flex-shrink:0}
 
-.quick-reply-editor{margin-top:var(--vd-space-3)}.quick-reply-editor textarea{width:100%;min-height:120px;resize:vertical;font:inherit;font-size:var(--vd-reading);line-height:1.65}.quick-reply-editor .vd-actions{margin-top:var(--vd-space-2)}.row>p[tabindex]:hover{cursor:text}.row>p[tabindex]:focus-visible{outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
+.quick-reply-editor{margin-top:var(--vd-space-3)}.quick-reply-editor textarea{min-height:0;padding:1px var(--vd-space-1);resize:none;overflow:hidden;font:inherit;font-size:var(--vd-reading);line-height:1.65}.quick-reply-editor .vd-actions{margin-top:var(--vd-space-2)}.row>p[tabindex]:hover{cursor:text}.row>p[tabindex]:focus-visible{outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
 
 .card form>.vd-field:has(+.vd-actions,+.setup-actions,+.tools,+button){margin-bottom:0}
 .card form>.vd-field+:is(.vd-actions,.setup-actions,.tools,button){margin-top:var(--vd-control-gap)}

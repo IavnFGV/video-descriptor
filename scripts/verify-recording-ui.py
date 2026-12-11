@@ -246,6 +246,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             from desktop_design_checks import run
             run(c, wait_for, ROOT, f'http://127.0.0.1:{server.server_port}', '--before' in sys.argv)
             raise SystemExit(0)
+        if '--inline-edit-only' in sys.argv:
+            from inline_reply_checks import run
+            run(c, wait_for, root, out)
+            raise SystemExit(0)
         if '--release-harness-only' in sys.argv:
             import argparse
             import importlib.util
@@ -827,8 +831,7 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         assert frame_eval('doc.querySelector(".CodeMirror").CodeMirror.getValue()')==initial_notes
         def quick_open():
             point=evaluate('''(()=>{const p=document.querySelector('#speech-feed .utterance .subtitle-original');p.scrollIntoView({block:'center'});const r=p.getBoundingClientRect();return [r.x+10,r.y+r.height/2]})()''')
-            c.call('Input.dispatchMouseEvent',type='mouseMoved',x=1,y=1)
-            c.call('Input.dispatchMouseEvent',type='mouseMoved',x=point[0],y=point[1],modifiers=2)
+            for kind in ('mousePressed','mouseReleased'):c.call('Input.dispatchMouseEvent',type=kind,x=point[0],y=point[1],button='left',clickCount=1)
             wait_for(lambda:evaluate('!!document.querySelector(".quick-reply-editor textarea")'),timeout=5)
         quick_open()
         initial_input=evaluate('document.querySelector(".quick-reply-editor textarea").value')
@@ -845,13 +848,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         assert edits['segments'][0]['text']=='Исправлено через Ctrl'
         assert edits['segments'][0]['speaker']=='speaker_1'
         assert edits['translations']['s0']=='Сохранённый перевод'
-        c.click('#speech-feed .subtitle-original')
-        c.call('Input.dispatchKeyEvent',type='keyDown',key='Control',windowsVirtualKeyCode=17,modifiers=2)
-        wait_for(lambda:evaluate('!!document.querySelector(".quick-reply-editor")'),timeout=5)
+        quick_open()
         key('z',2)
-        c.call('Input.dispatchKeyEvent',type='keyUp',key='Control',windowsVirtualKeyCode=17)
         wait_for(lambda:json.loads((root/'output/notes-b/transcript-edits.json').read_text(encoding='utf-8'))['segments'][0]['text'].startswith('Реплика 0'),timeout=6)
-        c.click('#speech-feed .subtitle-original');key('z',10)
+        quick_open();key('z',10)
         wait_for(lambda:json.loads((root/'output/notes-b/transcript-edits.json').read_text(encoding='utf-8'))['segments'][0]['text']=='Исправлено через Ctrl',timeout=6)
         quick_open();c.fill('.quick-reply-editor textarea','Несохранённый текст')
         c.fill('#recording-speech','original')
@@ -860,7 +860,7 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         assert evaluate('document.querySelector(".quick-reply-editor textarea").value')=='Несохранённый текст'
         edits['segments'][0]['text']='Изменено в другой вкладке'
         write_json(root/'output/notes-b/transcript-edits.json',edits)
-        c.click('.quick-reply-editor button')
+        c.click('.quick-reply-editor textarea');key('Enter')
         wait_for(lambda:'изменились' in c.visible_text('.quick-reply-editor [role=status]'))
         assert evaluate('document.querySelector(".quick-reply-editor textarea").value')=='Несохранённый текст'
         c.click('.quick-reply-editor textarea')
@@ -893,7 +893,7 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         c.screenshot(out/'narrow.png')
         assert evaluate('window.uiErrors')==[], evaluate('window.uiErrors')
         evidence={'status':'PASS','scope':'Isolated Edge, real production HTML/JS, temporary speech/report artifacts, mocked native health and media metadata; no inference or user data', 'checks':['native job URL opens unified workspace directly','one shared player; embedded report has no media source','side layout: speech under video, notes right','expanded layout','player identity and time preserved across report variants','speech and Markdown heading synchronization','manual scroll pause and resume','magnet off','dirty report blocks variant switch','new notes settings preserve existing report','Google generation requires consent before submission','new speech settings','1920/1100/760/360 widths fit','no browser runtime errors']}
-        evidence['checks']+=['Ctrl hover opens quick editor','polling preserves input','Ctrl+Enter saves text and preserves speaker/translation','dirty speech blocks version navigation','stale revision preserves input','Escape cancels','global rename, create-and-assign only one reply, reassignment']
+        evidence['checks']+=['click opens inline editor','polling preserves input','Ctrl+Enter saves text and preserves speaker/translation','dirty speech blocks version navigation','stale revision preserves input','Escape cancels','global rename, create-and-assign only one reply, reassignment']
         evidence['checks']+=['notes new section Cancel/Escape','notes applied section is one undo step','notes redo and reset to last saved','notes Ctrl-hover local edit cancel','subtitle Ctrl+Z and Ctrl+Shift+Z persist undo/redo']
         (out/'result.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(evidence,ensure_ascii=False))
