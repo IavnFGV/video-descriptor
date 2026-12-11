@@ -437,6 +437,21 @@
       const observer=new ResizeObserver(scheduleFit);
       for(const node of [$('workspace'),feed.closest('section')?.querySelector('.subtitle-tools')])if(node)observer.observe(node);
       window.addEventListener('resize',scheduleFit);document.addEventListener('recording-snapshot',scheduleFit);scheduleFit();
+      // The other record tabs reach the bottom of the window too, like the transcript: only a minimum height,
+      // so longer content still grows and scrolls with the page.
+      const fillPanels=()=>{
+        for(const id of ['report-editor-card','source-details','recording-processing-tab']){
+          const panel=$(id);if(!panel)continue;
+          if(!panel.checkVisibility()){panel.style.removeProperty('--desktop-panel-fill');continue;}
+          const top=panel.getBoundingClientRect().top+window.scrollY,value=Math.max(240,window.innerHeight-top-24)+'px';
+          if(panel.style.getPropertyValue('--desktop-panel-fill')!==value)panel.style.setProperty('--desktop-panel-fill',value);
+        }
+      };
+      let fillFrame=null;
+      const scheduleFill=()=>{if(fillFrame===null)fillFrame=requestAnimationFrame(()=>{fillFrame=null;fillPanels();});};
+      new MutationObserver(scheduleFill).observe(document.documentElement,{attributes:true,attributeFilter:['data-workspace-tab','data-workspace-layout','data-view-video']});
+      const fillObserver=new ResizeObserver(scheduleFill);for(const node of [$('workspace'),document.querySelector('#shared-player')])if(node)fillObserver.observe(node);
+      window.addEventListener('resize',scheduleFill);document.addEventListener('recording-snapshot',scheduleFill);scheduleFill();
     }
     document.dispatchEvent(new Event('desktop-shell-ready'));
   }
