@@ -98,6 +98,7 @@ def describe(event):
     labels['update_cache'] = 'Кэш обновлений'
     labels['notification_settings_changed'] = 'Настройка уведомлений сохранена'
     labels['support_report'] = 'Отчёт о проблеме'
+    labels['search_warmup'] = 'Прогрев поиска по записям'
     labels['backend_request_failed'] = 'Внутренняя ошибка обработки запроса'
     labels['speech_progress_save_failed'] = 'Индикатор прогресса временно недоступен'
     labels['speech_result_save_failed'] = 'Не удалось сохранить результат распознавания'
