@@ -275,9 +275,13 @@ body[data-subtitles] .subtitle-original{display:block!important}
 .loading-phrase{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .loading-separator{flex:none;white-space:pre}
 .loading-time{flex:none;font-variant-numeric:tabular-nums}
-.dot.loading{animation:vd-loading-pulse 1.6s ease-in-out infinite}
-@keyframes vd-loading-pulse{50%{opacity:.35}}
-@media(prefers-reduced-motion:reduce){.dot.loading{animation:none}}
+/* Loading glyph: changes shape and runs through the speaker tones; replaces the header dot while loading. */
+.desktop-header .system-summary .dot.loading{display:none}
+.loading-glyph{flex:none;display:inline-block;width:1.25em;text-align:center;font-weight:var(--vd-medium);animation:vd-loading-tone 4.8s steps(1) infinite}
+.loading-glyph::before{content:'✻';display:inline-block;animation:vd-loading-shape 1.2s steps(1) infinite;animation-delay:inherit}
+@keyframes vd-loading-shape{0%{content:'·'}10%{content:'✢'}20%{content:'✳'}30%{content:'✶'}40%{content:'✻'}50%{content:'✽'}60%{content:'✻'}70%{content:'✶'}80%{content:'✳'}90%{content:'✢'}}
+@keyframes vd-loading-tone{0%{color:var(--vd-speaker-1)}12.5%{color:var(--vd-speaker-5)}25%{color:var(--vd-speaker-2)}37.5%{color:var(--vd-speaker-4)}50%{color:var(--vd-speaker-3)}62.5%{color:var(--vd-speaker-7)}75%{color:var(--vd-speaker-8)}87.5%{color:var(--vd-speaker-6)}}
+@media(prefers-reduced-motion:reduce){.loading-glyph,.loading-glyph::before{animation:none}.loading-glyph{color:var(--vd-info)}}
 @media(max-width:800px){.desktop-header #system-status .loading-phrase,.desktop-header #system-status .loading-separator{display:none}}
 .vd-desktop #bootstrap-notice[data-scope=new]{background:var(--vd-info-bg)}
 #bootstrap-message:has(.loading-phrase){display:flex;min-width:0}
