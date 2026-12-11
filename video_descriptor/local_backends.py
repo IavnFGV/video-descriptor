@@ -122,12 +122,14 @@ def ensure_backend(backend, runtime, *, timeout=180):
         lock.close()
 
 
-def plan(requested, capabilities, backends, runtime):
+def plan(requested, capabilities, backends, runtime, *, on_attempt=None):
     requested = requested_device(requested)
     order = candidates(requested, capabilities)
     reasons = [{'device': d, 'reason': capabilities.get(d, {}).get('reason', 'не найден')}
                for d in (DEVICES if requested == 'AUTO' else (requested,)) if d not in order]
     for device in order:
+        if on_attempt:
+            on_attempt(device)
         try:
             info = ensure_backend(backends[device], runtime)
             return {'version': 1, 'requested': requested, 'selected': device, 'engine': info,

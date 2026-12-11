@@ -216,14 +216,22 @@
   const LOADING_PHRASES=['Разминаем нейроны…','Будим нейропроцессор…','Настраиваем слух…','Прочищаем уши…','Вспоминаем алфавит…','Учим модель слушать…','Наливаем модели кофе…','Раскладываем слова по полочкам…','Протираем микрофон…','Почти проснулись…'];
   const LOADING_TEXT='Загружаем модель распознавания';
   const LOADING_PHRASE_MS=3500, LOADING_CALM_AFTER=60;
+  // compute.preparing_device names the device being tried; its phrase opens the rotation and returns every third turn.
+  const DEVICE_PHRASES={NPU:'Будим нейропроцессор…',GPU:'Будим видеокарту…',CPU:'Будим процессор…'};
+  const FALLBACK_PHRASES={GPU:'Зовём на помощь видеокарту…',CPU:'Зовём на помощь процессор…'};
   const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  let loadingSince=0, loadingTimer=0, loadingCalm='', loadingPoll=0;
+  let loadingSince=0, loadingTimer=0, loadingCalm='', loadingPoll=0, loadingDevice='', loadingFallback=false, loadingTurnFrom=0;
   function loadingElapsed(){return Math.max(0,Math.floor((Date.now()-loadingSince)/1000));}
   function loadingPhrase(){
     const seconds=loadingElapsed();
     if(reducedMotion?.matches)return LOADING_TEXT+'…';
     if(seconds>=LOADING_CALM_AFTER)return loadingCalm;
-    return LOADING_PHRASES[Math.floor((Date.now()-loadingSince)/LOADING_PHRASE_MS)%LOADING_PHRASES.length];
+    const turn=Math.floor((Date.now()-(loadingTurnFrom||loadingSince))/LOADING_PHRASE_MS);
+    const device=loadingDevice&&((loadingFallback&&FALLBACK_PHRASES[loadingDevice])||DEVICE_PHRASES[loadingDevice]);
+    if(!device)return LOADING_PHRASES[turn%LOADING_PHRASES.length];
+    if(turn%3===0)return device;
+    const general=LOADING_PHRASES.filter(phrase=>!Object.values(DEVICE_PHRASES).includes(phrase));
+    return general[(turn-Math.floor(turn/3)-1)%general.length];
   }
   function paintLoading(){
     const seconds=loadingElapsed(),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),phrase=loadingPhrase();
@@ -231,9 +239,13 @@
     for(const node of document.querySelectorAll('.loading-time'))node.textContent=time;
   }
   // Starts once per loading; a known backend start time keeps the timer across page reloads.
-  function setLoading(active, since=0, npu=false){
-    loadingCalm=npu?'Первый запуск на нейропроцессоре бывает долгим, это нормально':'Первый запуск модели бывает долгим, это нормально';
-    if(!active){clearInterval(loadingTimer);loadingTimer=0;loadingSince=0;return;}
+  function setLoading(active, since=0, npu=false, device='', fallback=false){
+    if(!active){clearInterval(loadingTimer);loadingTimer=0;loadingSince=0;loadingDevice='';loadingFallback=false;loadingTurnFrom=0;return;}
+    // A new device restarts the rotation so its phrase shows at once; the timer keeps counting.
+    if(device&&device!==loadingDevice){loadingTurnFrom=Date.now();loadingDevice=device;}
+    loadingFallback=!!fallback;
+    loadingCalm=loadingFallback?'Переключились на другое устройство, загрузка продолжается':
+      (loadingDevice?loadingDevice==='NPU':npu)?'Первый запуск на нейропроцессоре бывает долгим, это нормально':'Первый запуск модели бывает долгим, это нормально';
     if(since>0)loadingSince=Math.min(Date.now(),since*1000);
     else if(!loadingSince)loadingSince=Date.now();
     if(!loadingTimer)loadingTimer=setInterval(paintLoading,1000);
@@ -269,7 +281,7 @@
         $('device-status').textContent=c.preparing?'Запускаем распознавание с моделью на диске…':c.error||(chosen?`Выбрано: ${deviceName(c.settings.speech_device)} → ${deviceName(chosen)}. Настройка применяется только к новым заданиям.`:'Распознавание пока не готово. Подробности — в «Диагностике».');
         $('readiness').replaceChildren(...['NPU','GPU','CPU'].map(name=>check(deviceName(name),c.capabilities[name].ready,deviceReason(name))),check('Ollama',d.ollama.ready,d.ollama.ready?'Настроено · без проверки генерации':'Нужна настройка'));
         $('ready-dot').className='dot'+(ready&&d.ffmpeg?' good':'');
-        setLoading(c.preparing,c.preparing_since,c.settings.speech_device==='NPU'||(c.settings.speech_device==='AUTO'&&c.capabilities.NPU?.available));
+        setLoading(c.preparing,c.preparing_since,c.settings.speech_device==='NPU'||(c.settings.speech_device==='AUTO'&&c.capabilities.NPU?.available),c.preparing_device,c.preparing_fallback);
         systemStatus(ready&&d.ffmpeg,c.preparing,c.error);
         // While loading, re-check sooner than the 15 s cycle so the indicator leaves promptly.
         clearTimeout(loadingPoll);if(c.preparing)loadingPoll=setTimeout(readiness,5000);

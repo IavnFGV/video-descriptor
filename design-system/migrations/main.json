@@ -35,6 +35,7 @@
   },
   "approved": "Владелец согласовал направление и поручил реализацию в этом чате 19.10.2026",
   "allowed_changes": {
+    "video_descriptor/local_backends.py": "11.12.2026 optional keyword-only on_attempt callback in plan(), called with each candidate device before its start; default None keeps every existing caller, device order, fallback and action-history events unchanged. Used by ComputeManager.prepare() for compute.preparing_device. See docs/architecture-windows.md.",
     "windows-app/release-wheels.json": "22.11.2026 pinned release wheel bump (dc18d57): certifi 2026.11.20 and filelock 4.2.12 with updated SHA256; data-only packaging input, no UI, DOM, handler or API changes.",
     "windows-app/updates.py": "12.11.2026 owner-requested notification-only GitHub release checker; isolated bounded networking, numeric version/build selection, user cache and owned background lifecycle; no job/device changes. See CONTRACTS.md.",
     "windows-app/ui/updates.js": "12.11.2026 owner-requested additive updates dialog/badge; textContent only, local API only, safe fixed external command. Existing app.js polling reused and original handlers preserved. See CONTRACTS.md.",

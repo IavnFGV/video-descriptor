@@ -111,7 +111,8 @@ def start_server(root, preparing=False):
             path = urlsplit(self.path).path
             fixture = native_fixture(path)
             if fixture is not None and preparing and path == '/api/doctor':
-                fixture['compute'].update(selected=None, preparing=True, preparing_since=time.time() - 24)
+                fixture['compute'].update(selected=None, preparing=True, preparing_since=time.time() - 24,
+                                          preparing_device='NPU', preparing_fallback=False)
                 for cap in fixture['compute']['capabilities'].values():
                     cap['ready'] = False
             if fixture is not None:

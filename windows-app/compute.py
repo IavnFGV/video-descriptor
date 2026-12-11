@@ -52,6 +52,9 @@ class ComputeManager:
         self.operation = None
         self.preparing = False
         self.preparing_since = None
+        # Device of the current preparation attempt; fallback is true after an earlier device failed.
+        self.preparing_device = None
+        self.preparing_fallback = False
         self.last_error = ''
         self.failed = {}
 
@@ -115,12 +118,14 @@ class ComputeManager:
             selected = None
         return {'settings': settings, 'capabilities': caps, 'selected': selected,
                 'preparing': self.preparing,
-                'preparing_since': self.preparing_since if self.preparing else None, 'operation': self.operation, 'error': self.last_error}
+                'preparing_since': self.preparing_since if self.preparing else None,
+                'preparing_device': self.preparing_device if self.preparing else None,
+                'preparing_fallback': bool(self.preparing and self.preparing_fallback), 'operation': self.operation, 'error': self.last_error}
 
-    def make_plan(self, requested, *, operation=None):
+    def make_plan(self, requested, *, operation=None, on_attempt=None):
         if self.operation and self.operation not in {'probe', operation}:
             raise BackendUnavailable('Дождитесь завершения настройки модели')
-        resolved = plan(requested, self.capabilities(), self.backends, self.runtime)
+        resolved = plan(requested, self.capabilities(), self.backends, self.runtime, on_attempt=on_attempt)
         self.failed.update({r['device']: r['reason'] for r in resolved['selection_reasons']})
         record('device_selected', requested=resolved['requested'], device=resolved['selected'],
                stage='speech', model_sha256=resolved['engine']['model_sha256'])
@@ -135,15 +140,21 @@ class ComputeManager:
             requested = self.settings()['speech_device']
             self.preparing, self.last_error = True, ''
             self.preparing_since = time.time()
+            self.preparing_device, self.preparing_fallback = None, False
             self.failed.clear()
+
+        def attempt(device):
+            self.preparing_fallback = self.preparing_device is not None
+            self.preparing_device = device
 
         def work():
             try:
-                self.make_plan(requested)
+                self.make_plan(requested, on_attempt=attempt)
             except (BackendUnavailable, ValueError) as exc:
                 self.last_error = str(exc)
             finally:
                 self.preparing = False
                 self.preparing_since = None
+                self.preparing_device, self.preparing_fallback = None, False
         threading.Thread(target=work, name='prepare-speech-backend', daemon=True).start()
         return {'status': 'loading', 'requested': requested}
