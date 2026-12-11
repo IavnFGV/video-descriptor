@@ -114,6 +114,29 @@ def edit_utterance(root, value):
                 from .translate import refresh_reports
                 refresh_reports(folder)
             return editable_result(folder, original)
+        if value.get('action') == 'replace':
+            # Find and replace: new text for several replies in one write (one undo step).
+            # Only text changes; ids, times, speakers and translations stay as they are.
+            changes = value.get('changes')
+            if not isinstance(changes, list) or not changes or len(changes) > len(result['segments']):
+                raise ValueError('Нет реплик для замены')
+            segments = list(result['segments'])
+            seen = set()
+            for change in changes:
+                index, text = (change.get('index'), change.get('text')) if isinstance(change, dict) else (None, None)
+                if type(index) is not int or not 0 <= index < len(segments) or index in seen:
+                    raise ValueError('Реплика не найдена')
+                if not isinstance(text, str) or not text.strip() or len(text) > 100_000:
+                    raise ValueError('Реплика не может стать пустой (до 100 000 символов)')
+                seen.add(index)
+                segments[index] = {**segments[index], 'text': text.strip()}
+            translations = read_json(folder / 'transcript-edits.json', {}).get('translations', {})
+            write_json(folder / 'transcript-edits.json', {'segments': segments, 'translations': translations,
+                                                         'updated': time.time()})
+            if (folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file():
+                from .translate import refresh_reports
+                refresh_reports(folder)
+            return editable_result(folder, original)
         index = value.get('index')
         if value.get('action') == 'resolve':
             unresolved_id = value.get('unresolved_id')

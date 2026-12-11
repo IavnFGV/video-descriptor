@@ -1,5 +1,34 @@
 # История изменений
 
+11.12.2026, поиск и замена в расшифровке (issue #14):
+- новый asset `video_descriptor/assets/find-replace.js` (подключён в `create.html` после
+  `playback.js`, добавлен в allowlist `serve.py`): Ctrl+F — панель поиска под тулбаром
+  расшифровки, Ctrl+H — с заменой; кнопка «Найти» в тулбаре. «Учитывать регистр»,
+  «Целое слово», счётчик «N из M», Enter / Shift+Enter и F3 / Shift+F3 с переходом по
+  кругу, Escape закрывает и возвращает фокус. Без учёта регистра ё и е равны.
+  Подсветка — CSS Custom Highlight API (`vd-find`, `vd-find-current`), реплики не
+  перерисовываются; переход приостанавливает следование текста за видео. Ищется только
+  текст реплик, перевод — нет; в file-отчётах панели нет;
+- `/api/speech-edit` `action=replace` `{changes:[{index,text}]}` в `speech.py`: под
+  `EDIT_LOCK` и revision guard меняет только текст, одна запись `transcript-edits.json`;
+  в `speech-edit.js` — `settleReplyEdit`, `replaceReplyTexts` и запись `replace` в историю
+  ↶/↷, поэтому «Заменить все» отменяется одним шагом. Открытая правка реплики с
+  несохранённым текстом не перезаписывается: замена отказывает без запроса; начатое
+  уходом из поля сохранение сначала завершается;
+- токен `--vd-mark`, правила `.find-bar` в `workspace.css`, раздел «Поиск в расшифровке»
+  в диалоге «Сочетания клавиш»; снимок `workspace-find-*` в `ui-screenshots.py`;
+- `tests/test_speech_replace.py`, `tests/test_find_replace.py`, HTTP-тест в
+  `tests/test_serve.py` (событие без текста), `scripts/find_replace_checks.py` и режим
+  `verify-recording-ui.py --find-replace-only`.
+Проверено: `verify-recording-ui.py --find-replace-only` в headless Edge на временной
+папке (Ctrl+F/Ctrl+H, регистр, целое слово, ё/е, переходы с кругом, подсветка без
+перерисовки, пауза следования, замена одного, «Заменить все» и одна отмена, открытая
+правка с ошибкой не перезаписана и запрос не отправлен, несохранённая правка сначала
+сохранена, конфликт revision сохраняет панель, возврат фокуса по Escape, Ctrl+F не
+перехватывается на другой вкладке), `--inline-edit-only`, `--playback-only`,
+`ui-screenshots.py --pages workspace` (1000 и 1440 px), `check-fast.py`.
+В установленном WebView2 не проверялось.
+
 11.12.2026, управление воспроизведением при вычитке (issue #13):
 - новый asset `video_descriptor/assets/playback.js` (подключён в `create.html`, добавлен
   в allowlist `serve.py`): Ctrl+Пробел — пауза/продолжить, Ctrl+, / Ctrl+. — на 5 секунд

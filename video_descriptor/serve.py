@@ -121,7 +121,7 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
             return
         if path in ("/create", "/project") or path.startswith("/studio-assets/"):
             name = {"/create": "create.html", "/project": "project.html"}.get(path) or path.removeprefix("/studio-assets/")
-            if name not in ("create.html", "project.html", "project.js", "create.js", "create.css", "studio.js", "studio-drafts.js", "report-embed.js", "editor.js", "editor.css", "speech-edit.js", 'construction.js', 'recording.js', 'playback.js', 'workspace-view.js', 'desktop-shell.js'):
+            if name not in ("create.html", "project.html", "project.js", "create.js", "create.css", "studio.js", "studio-drafts.js", "report-embed.js", "editor.js", "editor.css", "speech-edit.js", 'construction.js', 'recording.js', 'playback.js', 'find-replace.js', 'workspace-view.js', 'desktop-shell.js'):
                 return self.send_error(404)
             body = files("video_descriptor").joinpath("assets", name).read_bytes()
             self.send_response(200)

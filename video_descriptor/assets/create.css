@@ -31,6 +31,8 @@
   --vd-danger-bg: #fbeceb;
   --vd-info: #2d5f9e;
   --vd-info-bg: #ebf1f9;
+  /* Search matches in text (::highlight); the current match uses the accent */
+  --vd-mark: #f4d98a;
   /* Stable participant colours; each passes 4.5:1 as text on surface */
   --vd-speaker-1: #2d5f9e;
   --vd-speaker-2: #a24a12;
@@ -497,6 +499,20 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .transcript-view-tools{order:1}
 .subtitle-history{order:2}
 .subtitle-history>[role=status]:empty{display:none}
+/* Find and replace (find-replace.js): a bar under the toolbar; matches are ::highlight ranges, not extra DOM. */
+.recording-workspace .subtitle-tools .find-open{order:3}
+.find-bar{clear:both;display:grid;gap:var(--vd-control-gap);margin:0 0 var(--vd-space-2);padding:var(--vd-space-2);border:1px solid var(--vd-border);border-radius:var(--vd-radius-card);background:var(--vd-subtle)}
+.find-bar .find-bar-row{margin:0}
+.find-bar .vd-button,.find-bar .vd-input{min-height:var(--vd-compact-height);font-size:var(--vd-label)}
+.find-bar .find-input{flex:0 1 16rem;min-width:10rem;padding-block:var(--vd-space-1)}
+.find-bar .find-icon{padding-inline:var(--vd-space-2)}
+.find-bar .find-close{margin-left:auto}
+.find-option{display:inline-flex;align-items:center;gap:var(--vd-space-2);font-size:var(--vd-label)}
+.find-option .vd-check{margin:0}
+.find-count{min-width:7ch;color:var(--vd-muted);font-size:var(--vd-label);font-variant-numeric:tabular-nums}
+::highlight(vd-find){background-color:var(--vd-mark);color:var(--vd-text)}
+::highlight(vd-find-current){background-color:var(--vd-accent);color:var(--vd-inverse)}
+@media(forced-colors:active){::highlight(vd-find){background-color:Mark;color:MarkText}::highlight(vd-find-current){background-color:Highlight;color:HighlightText}}
 
 .recording-workspace #speech-feed{clear:both;font-size:var(--vd-body);line-height:1.55}
 .recording-workspace .utterance,.recording-workspace .unresolved-interval{--speaker:var(--vd-muted);position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);column-gap:var(--vd-space-3);align-items:baseline;padding:var(--vd-space-1) 40px var(--vd-space-1) var(--vd-space-2);border:0;border-radius:var(--vd-radius-control)}

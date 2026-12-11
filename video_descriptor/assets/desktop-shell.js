@@ -88,13 +88,13 @@
     if($('open-connections'))$('open-connections').hidden=true;
     const help=menu('desktop-help-menu',menuDescriptions.help);
     const about=document.createElement('dialog');about.id='desktop-help-dialog';about.className='vd-dialog';about.setAttribute('aria-labelledby','desktop-help-heading');
-    about.innerHTML='<h2 id="desktop-help-heading">Video Descriptor</h2><p>Рабочее пространство записи</p><ol><li>Откройте или добавьте видео или аудио.</li><li>Расшифруйте речь и при необходимости разделите её по участникам.</li><li>Проверьте текст по видео. Нажмите на время для перехода, на текст реплики — для правки.</li><li>Скопируйте нужный текст или скачайте TXT, SRT либо VTT рядом с расшифровкой.</li></ol><p>В меню «Вид» включаются конспект, статья и технические сведения. Скрытие не останавливает обработку и не удаляет материалы.</p><p>Сочетания клавиш для воспроизведения и правки — в меню «Справка». Несохранённые изменения защищены при переходах.</p><p class="desktop-help-version vd-help"></p><div class="vd-actions"><button type="button" class="vd-button">Закрыть</button></div>';
+    about.innerHTML='<h2 id="desktop-help-heading">Video Descriptor</h2><p>Рабочее пространство записи</p><ol><li>Откройте или добавьте видео или аудио.</li><li>Расшифруйте речь и при необходимости разделите её по участникам.</li><li>Проверьте текст по видео. Нажмите на время для перехода, на текст реплики — для правки.</li><li>Скопируйте нужный текст или скачайте TXT, SRT либо VTT рядом с расшифровкой.</li></ol><p>В меню «Вид» включаются конспект, статья и технические сведения. Скрытие не останавливает обработку и не удаляет материалы.</p><p>Сочетания клавиш для воспроизведения, правки и поиска — в меню «Справка». Несохранённые изменения защищены при переходах.</p><p class="desktop-help-version vd-help"></p><div class="vd-actions"><button type="button" class="vd-button">Закрыть</button></div>';
     function openAbout(){
       about.querySelector('.desktop-help-version').textContent=versionLabel(environment.health)||'Video Descriptor';
       closeMenus();about.showModal();
     }
     command(help.body,'О приложении и работе с записью',openAbout);
-    // One list of keyboard shortcuts; playback.js and speech-edit.js own the behaviour described here.
+    // One list of keyboard shortcuts; playback.js, speech-edit.js and find-replace.js own the behaviour described here.
     const keys=document.createElement('dialog');keys.id='desktop-shortcuts-dialog';keys.className='vd-dialog';keys.setAttribute('aria-labelledby','desktop-shortcuts-heading');
     const rows=list=>'<dl class="vd-shortcuts">'+list.map(([combo,text])=>'<dt>'+combo.split(' / ').map(item=>'<kbd>'+item+'</kbd>').join(' / ')+'</dt><dd>'+text+'</dd>').join('')+'</dl>';
     keys.innerHTML='<h2 id="desktop-shortcuts-heading">Сочетания клавиш</h2>'+
@@ -106,6 +106,10 @@
       rows([['Щелчок по тексту','исправить реплику'],['Enter','сохранить и перейти к следующей'],['Shift+Enter','новая строка'],['Ctrl+Enter','сохранить и остаться'],
         ['Tab / Shift+Tab','следующая или предыдущая реплика'],['↑ / ↓','на краю текста — к соседней реплике'],['Esc','отменить правку'],
         ['Ctrl+щелчок / Alt+щелчок','слушать с этой реплики'],['Ctrl+Z / Ctrl+Shift+Z','отменить или вернуть сохранённую правку']])+
+      '<h3>Поиск в расшифровке</h3>'+
+      rows([['Ctrl+F','найти'],['Ctrl+H','найти и заменить'],['Enter / Shift+Enter','следующее или предыдущее совпадение'],['F3 / Shift+F3','то же, пока поиск открыт'],
+        ['Enter в поле замены','заменить текущее совпадение'],['Esc','закрыть поиск']])+
+      '<p class="vd-help">Без «Учитывать регистр» буквы ё и е считаются одинаковыми. «Заменить все» отменяется одним шагом — кнопкой «↶ Отменить».</p>'+
       '<h3>Шкала участников</h3>'+
       rows([['← / →','назад или вперёд на 5 секунд'],['PageDown / PageUp','назад или вперёд на 30 секунд'],['Home / End','к началу или концу записи']])+
       '<h3>Конспект и статья</h3>'+

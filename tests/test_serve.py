@@ -116,6 +116,30 @@ def test_english_subtitle_editor_and_both_downloads(server, tmp_path):
     assert requests.get(base + '/api/subtitles?folder=..', timeout=5).status_code == 404
 
 
+def test_find_replace_is_one_speech_edit_without_text_in_events(server, tmp_path, monkeypatch):
+    import json
+    events = tmp_path / 'events.jsonl'
+    monkeypatch.setenv('VIDEO_DESCRIPTOR_EVENTS', str(events))
+    folder = tmp_path / 'output' / 'names'
+    folder.mkdir(parents=True)
+    rows = [{'id': 's1', 'start': 1, 'end': 3, 'text': 'Иванов пришёл'}, {'id': 's2', 'start': 3, 'end': 5, 'text': 'Где Иванов?'}]
+    (folder / 'transcript.json').write_text(json.dumps(rows, ensure_ascii=False), encoding='utf-8')
+    base = server.removesuffix('/video.mp4')
+    result = requests.get(base + '/api/speech?folder=names', timeout=5).json()['result']
+    response = requests.post(base + '/api/speech-edit', json={
+        'folder': 'names', 'revision': result['edit_revision'], 'action': 'replace',
+        'changes': [{'index': 0, 'text': 'Сидорчук пришёл'}, {'index': 1, 'text': 'Где Сидорчук?'}]}, timeout=5)
+    assert response.status_code == 200
+    assert [row['text'] for row in response.json()['segments']] == ['Сидорчук пришёл', 'Где Сидорчук?']
+    assert [(row['start'], row['end']) for row in response.json()['segments']] == [(1, 3), (3, 5)]
+    stale = requests.post(base + '/api/speech-edit', json={
+        'folder': 'names', 'revision': result['edit_revision'], 'action': 'replace',
+        'changes': [{'index': 0, 'text': 'Петров пришёл'}]}, timeout=5)
+    assert stale.status_code == 400 and 'изменились' in stale.json()['error']
+    logged = events.read_text(encoding='utf-8')
+    assert 'transcript_edited' in logged and 'Сидорчук' not in logged and 'Иванов' not in logged
+
+
 def test_unsatisfiable_range_and_full_file(server):
     response = requests.get(server, headers={"Range": "bytes=20-"}, timeout=5)
     assert response.status_code == 416

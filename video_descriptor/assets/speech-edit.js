@@ -5,7 +5,7 @@
   const historyFor=folder=>{if(!speechHistories.has(folder))speechHistories.set(folder,{undo:[],redo:[],revision:null,busy:false});return speechHistories.get(folder);};
   async function post(url,payload){
     let before=null;
-    if(url==='/api/speech-edit'&&['edit','split','resolve'].includes(payload.action)){
+    if(url==='/api/speech-edit'&&['edit','split','resolve','replace'].includes(payload.action)){
       const response=await fetch('/api/speech?'+new URLSearchParams({folder:payload.folder}),{cache:'no-store'}),data=await response.json();
       if(!response.ok)throw Error(data.error||'Не удалось проверить версию расшифровки');before=data.result;
       if(before.edit_revision!==payload.revision)throw Error('Реплики изменились. Обновите страницу перед сохранением');
@@ -58,7 +58,7 @@
   // replies, blur saves, Escape cancels) follow Vibe (MIT, github.com/thewh1teagle/vibe,
   // desktop/src/pages/main/components/segment-editor.tsx); see vibe-LICENSE.txt.
   let quickEdit=null,pendingOpen=null;
-  const quickOpeners=new WeakMap();
+  const quickOpeners=new WeakMap(),quickRows=new WeakMap();
   window.mayLeaveQuickReply=async()=>{
     if(!quickEdit)return true;
     // A save started by leaving the field finishes first; a failed one keeps the editor and its text.
@@ -171,7 +171,7 @@
       input.focus({preventScroll:true});input.setSelectionRange(Math.min(range.start,length),Math.min(range.end,length));
       panel.scrollIntoView({block:'nearest'});
     };
-    quickOpeners.set(text,open);
+    quickOpeners.set(text,open);quickRows.set(text,{original,index});
     text.onclick=e=>{
       if(e.button!==0)return;
       // With a modifier the click plays from the reply instead of editing it.
@@ -182,6 +182,25 @@
       else open(caret);
     };
     text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.altKey){e.preventDefault();open('end');}};
+  };
+  // Find and replace (find-replace.js) writes through here: the same post(), revision check and history.
+  window.replyTextEditable=text=>quickRows.has(text);
+  // A save started by leaving an inline field finishes first; false while any edit stays open.
+  window.settleReplyEdit=async()=>{const pending=quickEdit?.pending();if(pending)await pending;return !editing;};
+  // items: [{element, text}] — rendered reply texts and their new text. One request, one undo step;
+  // ids, times, speakers and translations are not sent and stay as they are.
+  window.replaceReplyTexts=async items=>{
+    if(editing)throw Error('Сначала сохраните или отмените правку реплики. Замена не выполнена.');
+    const sources=items.map(item=>quickRows.get(item.element)),original=sources[0]?.original;
+    if(!original||sources.some((source,i)=>source?.original!==original||!items[i].element.isConnected
+      ||items[i].element.textContent!==original.segments[source.index].text))throw Error('Реплики изменились. Повторите поиск.');
+    const binding=[...historyBindings].find(([root])=>root.contains(items[0].element))?.[1];
+    editing=true;updateHistoryButtons();
+    try{
+      const saved=await post('/api/speech-edit',{folder:original.folder,revision:original.edit_revision,action:'replace',
+        changes:items.map((item,i)=>({index:sources[i].index,text:item.text}))});
+      editing=false;binding?.onSave(saved);return saved;
+    }finally{editing=false;updateHistoryButtons();}
   };
   function speakerActionIcon(path){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');

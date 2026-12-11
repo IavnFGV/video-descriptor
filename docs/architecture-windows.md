@@ -244,6 +244,14 @@ API, хранилище и WinForms host не менялись (browser accelera
 `windows-app/ui/app.js` эти сочетания не подключает.
 Контракт — в [CONTRACTS](../design-system/CONTRACTS.md).
 
+11.12.2026: поиск и замена в расшифровке — общий asset `find-replace.js` на странице
+`/create` (shared web и нативное окно). Подсветка — CSS Custom Highlight API в браузерной
+части. `/api/speech-edit` получил действие `replace` `{folder,revision,action,changes:
+[{index,text}]}`: под прежним `EDIT_LOCK`, revision guard, лимитом тела и HTTP audit
+заменяет только текст перечисленных реплик одной записью `transcript-edits.json`, поэтому
+«Заменить все» отменяется одним restore. Новый endpoint и хранилище не добавлены.
+Контракт — в [CONTRACTS](../design-system/CONTRACTS.md).
+
 22.10.2026, 0.8.12: единая расшифровка повторно использует общий speech-edit.js для
 быстрого Ctrl-редактора и inline управления голосами. Live API возвращает revision
 и допустимые speaker_options из существующего editable_result; новое хранилище или
