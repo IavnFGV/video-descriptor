@@ -619,6 +619,21 @@ CSS: `tokens.css` обнуляет `--vd-duration-*` для `prefers-reduced-mot
 
 Проверка: `verify-recording-ui.py --motion-only` (`scripts/motion_checks.py`).
 
+Активная реплика и новые реплики (11.12.2026, issue #17). Класс `.active` строки
+`.utterance` по-прежнему ставят `recording.js` (`sync`) и `create.js` (`syncPlayback`).
+В `.recording-workspace` строка изолирована (`isolation: isolate`) и без собственного
+фона; подсветка — `::before` с `inset: 0`, `z-index: -1`, градиентом `accent-tint` →
+прозрачный и `transition: opacity` за slow. Заливка `.utterance.active` из
+`surfaces.css` остаётся для страницы `/speech`. `create.js` при перерисовке списка
+сравнивает ключи реплик (`id`, без него — `@start`) с предыдущей отрисовкой той же
+папки и ставит `.reply-new` только новым строкам, если снимок `running` и
+`vdMotion.allowed()`. Класс снимается по `animationend`/`animationcancel`, поэтому
+повторный показ вкладки анимацию не повторяет. Событие `recording-selection`
+сбрасывает базу: первая отрисовка записи или версии ничего не анимирует. Пока открыто
+поле правки, перерисовка пропускается, как и раньше.
+
+Проверка: `verify-recording-ui.py --active-reply-only` (`scripts/active_reply_checks.py`).
+
 ## Состояния и представление
 
 | Модель | Состояния | Представление |

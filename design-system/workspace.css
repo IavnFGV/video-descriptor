@@ -267,7 +267,12 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .recording-workspace #speech-feed{clear:both;font-size:var(--vd-body);line-height:1.55}
 .recording-workspace .utterance,.recording-workspace .unresolved-interval{--speaker:var(--vd-muted);position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);column-gap:var(--vd-space-3);align-items:baseline;padding:var(--vd-space-1) 40px var(--vd-space-1) var(--vd-space-2);border:0;border-radius:var(--vd-radius-control)}
 .recording-workspace .utterance:hover{background:var(--vd-subtle)}
-.recording-workspace .utterance.active{background:var(--vd-accent-tint)}
+/* Active reply: a wash under the text that cross-fades between replies; opacity only, no layout change.
+   It replaces the instant .utterance.active fill from surfaces.css, which stays for the standalone speech page. */
+.recording-workspace .utterance{isolation:isolate;background:none}
+.recording-workspace .utterance::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,var(--vd-accent-tint) 60%,transparent);opacity:0;pointer-events:none;transition:opacity var(--vd-duration-slow) var(--vd-ease-standard)}
+.recording-workspace .utterance.active::before{opacity:1}
+.recording-workspace .utterance.reply-new{animation:vd-enter var(--vd-duration-medium) var(--vd-ease-enter)}
 .recording-workspace .reply-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--vd-space-1);min-width:0;margin:0;font-size:var(--vd-label)}
 .recording-workspace .utterance>p,.recording-workspace .unresolved-interval>p{grid-column:2;margin:0;padding:2px 0}
 .recording-workspace .utterance>:not(.reply-heading){grid-column:2}

@@ -389,6 +389,11 @@
     const button = text('button', clock(time), 'vd-button vd-button--quiet vd-button--compact timestamp');
     button.type = 'button'; button.addEventListener('click', () => jump(time)); return button;
   }
+  // Replies that arrive while recognition runs rise in once. A re-render of known replies,
+  // another version or the first view of a transcript shows them still.
+  let shownReplies = {folder: null, keys: null};
+  const replyKey = source => source.id ?? '@' + source.start;
+  document.addEventListener('recording-selection', () => { shownReplies = {folder: null, keys: null}; });
   function changed(id, value, build) {
     const signature = JSON.stringify(value);
     if (rendered[id] === signature) return;
@@ -509,6 +514,9 @@
       // Polling must not replace a user's open quick editor or inline speaker field.
       if(window.speechReplyEditing?.()){delete rendered['speech-feed'];return;}
       node.replaceChildren();
+      const known=shownReplies.folder===snapshot.folder?shownReplies.keys:null;
+      const arriving=Boolean(known&&snapshot.running&&(window.vdMotion?window.vdMotion.allowed():!matchMedia('(prefers-reduced-motion: reduce)').matches));
+      shownReplies={folder:snapshot.folder,keys:new Set(snapshot.speech.map(replyKey))};
       const gaps=snapshot.unresolved||[];
       if (!snapshot.speech.length && !gaps.length) node.append(text('p', 'Обработчик речи ещё не вернул реплики.', 'empty'));
       const original={folder:snapshot.folder,segments:snapshot.speech.map(row=>({...row,speaker:row.speaker||'unknown'})),speaker_names:snapshot.speaker_names,
@@ -535,6 +543,11 @@
         const {source,index}=entry;
         const row = text('div', '', 'utterance'),heading=text('div','','reply-heading'),tools=text('div','','reply-tools');
         row.dataset.speechIndex=index;
+        if(arriving&&!known.has(replyKey(source))){
+          // The class is dropped after one run, so showing a hidden tab again does not replay it.
+          row.classList.add('reply-new');
+          for(const type of ['animationend','animationcancel'])row.addEventListener(type,()=>row.classList.remove('reply-new'),{once:true});
+        }
         if(tones.has(source.speaker))row.dataset.tone=tones.get(source.speaker);
         const editable=Boolean(original.edit_revision),onSave=saved=>savedSpeech(saved,snapshot.folder);
         heading.append(stamp(source.start));
