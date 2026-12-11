@@ -184,6 +184,24 @@
   }
   // A working component is a plain fact; only what needs attention carries a status chip.
   function check(label, ready, suffix) { const row=document.createElement('div');row.className='check';const a=document.createElement('span');a.className='check-label-text';a.textContent=label;const b=document.createElement('span');b.className=ready?'check-value':'vd-status';if(!ready)b.dataset.tone='warning';b.textContent=deviceMessage(suffix||(ready?'Готово':'Не подключено'));row.append(a,b);return row; }
+  // Settings overview: one row per component with a status dot and the action beside it.
+  function aiComponents(rows){
+    let list=document.getElementById('ai-components');
+    if(!list){list=document.createElement('ul');list.id='ai-components';list.className='ai-components';list.setAttribute('aria-label','Состояние компонентов');$('ai-summary').after(list);}
+    list.replaceChildren(...rows.map(item=>{
+      const row=document.createElement('li'),name=document.createElement('span'),state=document.createElement('span'),button=document.createElement('button');
+      row.dataset.tone=item.tone;name.className='ai-component-name';name.textContent=item.name;state.className='ai-component-state';state.textContent=item.state;
+      button.type='button';button.className='vd-button vd-button--compact'+(item.prepare?'':' vd-button--quiet');button.textContent=item.action;
+      button.setAttribute('aria-label',item.action+': '+item.name);
+      button.onclick=()=>{
+        if(item.prepare){$('prepare-speech').click();return;}
+        if(item.route){location.hash=item.route;return;}
+        const tab=document.getElementById(item.section+'-tab');
+        if(tab)tab.click();else{const section=$(item.section);section.open=true;section.scrollIntoView({block:'start'});}
+      };
+      row.append(name,state,button);return row;
+    }));
+  }
   function systemStatus(ready, preparing=false) {
     $('system-dot').className='dot'+(ready&&!preparing?' good':'');
     $('system-status').textContent=preparing?'Готовим распознавание…':ready?'Распознавание готово':'Нужна настройка распознавания';
@@ -207,6 +225,12 @@
         $('npu-notice').textContent=ready?'Распознавание готово. Можно добавить запись.':'Подготавливаем распознавание в фоне. Выбранный файл сохраняется.';
         if(!componentBusy){$('bootstrap-notice').dataset.state=ready&&!c.preparing?'ready':'attention';$('bootstrap-message').textContent=c.preparing?'Подготавливаем распознавание…':ready?'Распознавание готово':c.error?'Не удалось подготовить распознавание. Повторите.':'Нужно подготовить распознавание';$('prepare-speech').hidden=!!ready||c.preparing;}
         $('ai-summary').textContent=(ready?'Распознавание готово. ':'Распознавание требует подготовки. ')+(d.ollama.ready?'Локальный AI подключён. ':'Локальный AI не подключён. ')+(diarizationConfigured?'Разделение по участникам доступно.':'Участники подготавливаются при первом использовании.');
+        aiComponents([
+          {name:'Распознавание речи',tone:c.preparing?'busy':ready?'ok':'warn',state:c.preparing?'Подготавливается…':ready?'Готово':'Не подготовлено',section:'setup-card',action:ready||c.preparing?'Настроить':'Подготовить',prepare:!ready&&!c.preparing},
+          {name:'Видео и аудио (FFmpeg)',tone:d.ffmpeg?'ok':'warn',state:d.ffmpeg?'Готово':'Не найдено',route:'#diagnostics',action:'Диагностика'},
+          {name:'Локальный AI',tone:d.ollama.ready?'ok':'off',state:d.ollama.ready?'Подключён':'Не подключён',section:'setup-local-models',action:d.ollama.ready?'Настроить':'Подключить'},
+          {name:'Разделение по участникам',tone:diarizationConfigured?'ok':'off',state:diarizationConfigured?'Готово':'Подготовится при первом использовании',section:'setup-participants',action:'Настроить'},
+        ]);
         try{const events=await api('/api/native/events');$('events').textContent=events.slice(-20).map(e=>`${new Date(e.time_utc).toLocaleTimeString()} · ${e.label||actionNames[e.action]||e.action}${e.device||e.requested?' · '+(e.device||e.requested):''}${e.previous_device?' ← '+e.previous_device:''}${e.job_id?' · запись '+e.job_id.slice(0,8):''}`).join('\n')||'Событий пока нет';}catch(e){$('events').textContent='Не удалось обновить историю: '+e.message;}
         return;
       }
