@@ -242,11 +242,13 @@
   // Builds the indicator once; later polls only repaint the aria-hidden phrase and timer, so the live region stays quiet.
   function showLoading(target){
     if(target.querySelector('.loading-phrase'))return;
-    const spoken=document.createElement('span'),phrase=document.createElement('span'),separator=document.createElement('span'),time=document.createElement('span');
+    const spoken=document.createElement('span'),glyph=document.createElement('span'),phrase=document.createElement('span'),separator=document.createElement('span'),time=document.createElement('span');
     spoken.className='visually-hidden';spoken.textContent=LOADING_TEXT;
+    // CSS animates the glyph's shape and colour; a random negative delay starts each one on a different frame and tone.
+    glyph.className='loading-glyph';glyph.style.animationDelay=-(Math.random()*4.8).toFixed(2)+'s';
     phrase.className='loading-phrase';separator.className='loading-separator';separator.textContent=' · ';time.className='loading-time';
-    for(const node of [phrase,separator,time])node.setAttribute('aria-hidden','true');
-    target.replaceChildren(spoken,phrase,separator,time);paintLoading();
+    for(const node of [glyph,phrase,separator,time])node.setAttribute('aria-hidden','true');
+    target.replaceChildren(spoken,glyph,phrase,separator,time);paintLoading();
   }
   function systemStatus(ready, preparing=false, error='') {
     $('system-dot').className='dot'+(preparing?' loading':ready?' good':'');

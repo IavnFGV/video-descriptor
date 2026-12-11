@@ -68,7 +68,10 @@ def test_header_indicator_fits_and_narrow_windows_show_only_the_timer():
     assert '.loading-phrase{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' in DESKTOP_CSS
     assert '.loading-time{flex:none' in DESKTOP_CSS
     assert '@media(max-width:800px){.desktop-header #system-status .loading-phrase' in DESKTOP_CSS
-    assert '@media(prefers-reduced-motion:reduce){.dot.loading{animation:none}}' in DESKTOP_CSS
+    assert '@media(prefers-reduced-motion:reduce){.loading-glyph,.loading-glyph::before{animation:none}' in DESKTOP_CSS
+    assert '@keyframes vd-loading-shape{' in DESKTOP_CSS and 'var(--vd-speaker-8)' in DESKTOP_CSS
+    assert "glyph.className='loading-glyph';glyph.style.animationDelay=-(Math.random()" in APP_JS
+    assert 'for(const node of [glyph,phrase,separator,time])node.setAttribute' in APP_JS
     assert ':has(.dot.good),.desktop-header .system-summary:has(.dot.pending){display:none}' in DESKTOP_CSS
 
 
