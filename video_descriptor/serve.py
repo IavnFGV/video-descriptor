@@ -641,6 +641,8 @@ def main():
     args = parser.parse_args()
     handler = partial(RangeRequestHandler, directory=str(args.directory.resolve()))
     with ThreadingHTTPServer((args.bind, args.port), handler) as server:
+        from .search import start_warmup
+        start_warmup(args.directory.resolve())
         print(f"Отчёты: http://localhost:{args.port}/output/", flush=True)
         try:
             server.serve_forever()

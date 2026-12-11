@@ -31,14 +31,16 @@
     return row;
   }
 
-  function update(event) {
+  function update(event, keep = false) {
     const query = field.value.trim(), request = ++generation;
     clearTimeout(timer);
     pending?.abort();
-    list.hidden = true;
-    list.replaceChildren();
+    if (!keep) {
+      list.hidden = true;
+      list.replaceChildren();
+      status.textContent = query ? 'Ищем в расшифровках…' : '';
+    }
     section.hidden = !query;
-    status.textContent = query ? 'Ищем в расшифровках…' : '';
     if (catalogue) {
       const name = query.toLocaleLowerCase('ru-RU');
       let shown = 0;
@@ -56,12 +58,17 @@
       try {
         const response = await fetch('/api/search?' + new URLSearchParams({q: query}), {signal: pending.signal});
         if (!response.ok) throw Error();
-        const {results, truncated} = await response.json();
+        const {results, truncated, pending: warming} = await response.json();
         if (request !== generation) return;
-        list.append(...results.map(resultRow));
+        list.replaceChildren(...results.map(resultRow));
         list.hidden = !results.length;
-        status.textContent = results.length ? (truncated ? 'Показаны первые совпадения. Уточните поиск, чтобы увидеть другие.' : '')
-          : 'В расшифровках ничего не найдено.';
+        if (warming) {
+          status.textContent = 'Ищем в остальных записях…';
+          timer = setTimeout(() => { if (request === generation) update(undefined, true); }, 1000);
+        } else {
+          status.textContent = results.length ? (truncated ? 'Показаны первые совпадения. Уточните поиск, чтобы увидеть другие.' : '')
+            : 'В расшифровках ничего не найдено.';
+        }
       } catch (_error) {
         if (request === generation) status.textContent = 'Не удалось выполнить поиск. Попробуйте ещё раз.';
       }

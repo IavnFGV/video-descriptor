@@ -887,6 +887,8 @@ def main():
                                 supported=not value.get('development', False))
         with NativeHTTPServer(('127.0.0.1', value['port']), make_handler(value, instance, updates)) as server:
             state.write_text(json.dumps({'instance': instance, 'pid': os.getpid(), 'workspace': value['workspace']}), encoding='utf-8')
+            from video_descriptor.search import start_warmup
+            start_warmup(workspace)
             print('Готово: ' + url, flush=True)
             if not args.no_browser:
                 webbrowser.open(url)
