@@ -492,9 +492,13 @@ UI → `ComputeManager` → `device_policy` → проверка реально�
 
 - `GET /api/compute-settings` и `compute` в `/api/doctor`: настройка, capabilities,
   выбранный вариант, `preparing`, `preparing_since` (Unix-время начала текущей загрузки,
-  `null` вне загрузки; повторный `prepare` во время загрузки его не меняет), `operation`, `error`.
-  Процента нет: OpenVINO не сообщает ход компиляции модели. UI по `preparing_since`
-  показывает таймер загрузки; устройство текущей попытки не отдаётся, оно видно в истории действий.
+  `null` вне загрузки; повторный `prepare` во время загрузки его не меняет),
+  `preparing_device` (`NPU|GPU|CPU` текущей попытки фоновой подготовки или `null`),
+  `preparing_fallback` (`true`, если в этой подготовке предыдущее устройство не загрузилось),
+  `operation`, `error`. Устройство сообщает `local_backends.plan(on_attempt=...)` перед
+  каждой попыткой; загрузки по заданиям его не меняют. Процента нет: OpenVINO не сообщает
+  ход компиляции модели. UI по `preparing_since` показывает таймер, по `preparing_device`
+  и `preparing_fallback` — фразу устройства. Причины пропуска устройств — в истории действий.
 - `POST /api/compute-settings`: только `speech_device=AUTO|NPU|GPU|CPU`, JSON ≤1 KiB.
   Файл: `runtime/workspace/.devcontainer/compute-settings.json`.
 - `POST /api/native/prepare`: фоновая загрузка выбранной модели, same-origin и instance token.
