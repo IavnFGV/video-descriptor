@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   let wizardLoaded=false, setupPolling=false, ollamaEndpointChanged=false;
   let diarizationConfigured=false, storageLocked=false;
-  let componentTimer, componentBusy=false;
+  let componentTimer, componentBusy=false, speechReadyNow=false, lastComponents=null;
   let instance, selected = new URLSearchParams(location.search).get('job'), timer, uploading=false, currentJob, processing=false;
   const statusNames = {queued:'В очереди', running:'Обрабатываем', done:'Готово', error:'Ошибка обработки'};
   const actionNames = {translation_model_configured:'Модель перевода подключена',model_configured:'Модель подключена',settings_changed:'Настройки сохранены',device_selected:'Устройство выбрано',device_loading:'Загрузка модели',device_ready:'Модель готова',device_skipped:'Устройство пропущено',device_attempt_failed:'Ошибка устройства',device_fallback:'Переход на другое устройство',speech_timestamps_recovery_started:'Восстановление таймкодов',speech_timestamps_recovery_finished:'Таймкоды восстановлены',speech_timestamps_unresolved:'Участок без таймкодов',speech_unresolved_resolved:'Участок без таймкодов исправлен',job_added:'Запись добавлена',job_device_snapshot:'Устройство закреплено за записью',job_started:'Обработка начата',job_finished:'Обработка завершена',job_failed:'Ошибка обработки',job_retried:'Повтор обработки',transcript_edited:'Текст исправлен',export:'Экспорт'};
@@ -212,6 +212,7 @@
       diarizationConfigured=d.diarization?.state==='configured';$('diarize-run').textContent='Разделить по участникам'+(d.diarization?.device?' · '+deviceName(d.diarization.device):'');$('diarize-run').disabled=processing;$('diarize-run').title='Выбрать способ обработки и разделить по участникам';
       if(d.compute){
         const c=d.compute, chosen=c.selected, ready=chosen&&c.capabilities[chosen].ready;
+        speechReadyNow=!!ready;componentSummary();
         const deviceReason=(name)=>{const cap=c.capabilities[name];return c.preparing&&name===chosen?'Запускаем распознавание…':cap.available&&!cap.ready&&cap.model_present&&cap.reason==='Модель не загружена'?'Распознавание не запущено':cap.reason;};
         if(document.activeElement!==$('speech-device'))$('speech-device').value=c.settings.speech_device;
         if(document.activeElement!==$('settings-speech-device'))$('settings-speech-device').value=c.settings.speech_device;
@@ -231,7 +232,7 @@
           {name:'Локальный AI',tone:d.ollama.ready?'ok':'off',state:d.ollama.ready?'Подключён':'Не подключён',section:'setup-local-models',action:d.ollama.ready?'Настроить':'Подключить'},
           {name:'Разделение по участникам',tone:diarizationConfigured?'ok':'off',state:diarizationConfigured?'Готово':'Подготовится при первом использовании',section:'setup-participants',action:'Настроить'},
         ]);
-        try{const events=await api('/api/native/events');$('events').textContent=events.slice(-20).map(e=>`${new Date(e.time_utc).toLocaleTimeString()} · ${e.label||actionNames[e.action]||e.action}${e.device||e.requested?' · '+(e.device||e.requested):''}${e.previous_device?' ← '+e.previous_device:''}${e.job_id?' · запись '+e.job_id.slice(0,8):''}`).join('\n')||'Событий пока нет';}catch(e){$('events').textContent='Не удалось обновить историю: '+e.message;}
+        try{const events=await api('/api/native/events');$('events').textContent=events.slice(-20).map(e=>`${new Date(e.time_utc).toLocaleTimeString('ru-RU')} · ${e.label||actionNames[e.action]||e.action}${e.device||e.requested?' · '+(e.device||e.requested):''}${e.previous_device?' ← '+e.previous_device:''}${e.job_id?' · запись '+e.job_id.slice(0,8):''}`).join('\n')||'Событий пока нет';}catch(e){$('events').textContent='Не удалось обновить историю: '+e.message;}
         return;
       }
       $('readiness').replaceChildren(check('Распознавание · Intel NPU',d.npu.ready),check('Видео и аудио',!!d.ffmpeg),check('Ollama',d.ollama.ready));
@@ -515,7 +516,7 @@
   async function refreshDiagnostics(detect){
     const button=$('diagnostics-refresh'),status=$('diagnostics-status');if(button.getAttribute('aria-busy')==='true')return;
     button.disabled=true;button.setAttribute('aria-busy','true');status.className='vd-help';status.textContent='Проверяем компоненты…';
-    try{if(detect)await setupPost('refresh');await diagnostics();await readiness();status.textContent='Обновлено в '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+    try{if(detect)await setupPost('refresh');await diagnostics();await readiness();status.textContent='Обновлено в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});}
     catch(e){status.className='vd-error';status.textContent='Не удалось обновить диагностику: '+e.message;}
     finally{button.disabled=false;button.setAttribute('aria-busy','false');}
   }
@@ -542,6 +543,33 @@
   const durationText=seconds=>{const value=Math.max(0,Math.floor(seconds));return Math.floor(value/60)+' мин '+String(value%60).padStart(2,'0')+' с';};
   const deviceMessage=value=>String(value||'').replace(/PyTorch XPU|Intel GPU|XPU/g,'видеокарта (GPU)');
   const componentNames={not_installed:'Не установлен',installed:'Установлен · нужна проверка',downloading:'Загрузка',installing:'Установка',verifying:'Проверка',ready:'Готово',error:'Ошибка · можно повторить',update_available:'Доступно обновление'};
+  // «Дополнительно»: one plain line per component. «installed» only means the saved check belongs to an
+  // earlier launch; it is not a problem, so it reads neutrally and offers the check instead of a warning.
+  function componentSummary(){
+    const data=lastComponents;if(!data)return;
+    $('component-summary').replaceChildren(...data.components.map(item=>{
+      const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('span');
+      row.className='check component-summary-row';label.className='check-label-text';label.textContent=item.name;
+      let text,tone='',action=null;
+      if(item.id==='ollama'){
+        text=item.state==='installed'||item.state==='ready'?'Сервер подключён':item.state==='error'?'Не удалось подключиться':'Не подключён';
+        tone=item.state==='error'?'warning':'';
+        if(item.state==='not_installed'||item.state==='error')action={title:'Подключить',run:()=>{const tab=document.getElementById('setup-local-models-tab');if(tab)tab.click();else{const section=$('setup-local-models');section.open=true;section.scrollIntoView({block:'start'});}}};
+      }else if(item.state==='installed'&&item.id==='whisper'&&speechReadyNow){text='Готово';}
+      else if(item.state==='installed'){
+        text=item.id==='whisper'?'Запускается в фоне':'Проверится автоматически при первой обработке';
+        action={title:'Проверить сейчас',run:()=>componentAction(item.id,'check',item.id==='diarization'?{device:$('diarization-device').value}:{})};
+      }else{
+        text=componentNames[item.state]||item.state;
+        if(item.state==='error'||item.state==='not_installed'||item.state==='update_available')tone='warning';
+        if(item.state==='error')action={title:'Повторить проверку',run:()=>componentAction(item.id,'check',item.id==='diarization'?{device:$('diarization-device').value}:{})};
+      }
+      value.className=tone?'vd-status':'check-value';if(tone)value.dataset.tone=tone;value.textContent=text;
+      const cell=document.createElement('span');cell.className='component-summary-value';cell.append(value);
+      if(action){const b=document.createElement('button');b.type='button';b.className='vd-button vd-button--quiet vd-button--compact';b.textContent=action.title;b.setAttribute('aria-label',action.title+': '+item.name);b.disabled=!!data.active;b.onclick=action.run;cell.append(b);}
+      row.append(label,cell);return row;
+    }));
+  }
   async function componentAction(component,action,extra={}) {
     try {
       if(componentBusy&&action!=='cancel')return;
@@ -596,7 +624,12 @@
       }
       const {state,details,progress,caption,activity,button,remove,more}=box.componentControls;
       state.dataset.tone=item.state==='error'?'danger':item.state==='ready'?'success':'info';
-      state.textContent=(item.id==='ollama'?'Ollama · ':'')+(item.id==='ollama'?({not_installed:'Подключение не проверено',installed:'Сервер подключён',installing:'Проверка подключения'}[item.state]||componentNames[item.state]):componentNames[item.state]||item.state)+' · '+deviceMessage(item.message)+(item.state==='ready'&&item.fallback_reason?' · '+deviceMessage(item.fallback_reason):'');
+      const stateName=item.id==='ollama'?({not_installed:'Подключение не проверено',installed:'Сервер подключён',installing:'Проверка подключения'}[item.state]||componentNames[item.state]):componentNames[item.state]||item.state;
+      // «Готово · Готово к работе» says one thing twice: the message joins only when it adds something.
+      const note=deviceMessage(item.message),repeats=!note||item.state==='ready'&&/^готово/i.test(note);
+      state.textContent=(item.id==='ollama'?'Ollama · ':'')+stateName+(repeats?'':' · '+note)+(item.state==='ready'&&item.fallback_reason?' · '+deviceMessage(item.fallback_reason):'');
+      // The Ollama form above already states the connection; this line appears only while a check runs or failed.
+      state.hidden=item.id==='ollama'&&data.active!=='ollama'&&item.state!=='error';
       if(data.active===item.id&&item.preparing_device)state.textContent+=' · '+deviceName(item.preparing_device);
       details.textContent=[item.version?'Версия: '+item.version:'',item.device?(item.state==='error'?'Последняя успешная проверка: ':['installing','downloading','verifying'].includes(item.state)?'Ранее подготовлено: ':'Устройство: ')+deviceName(item.device):'',item.model?'Модель: '+item.model:'',item.bytes_on_disk?'На диске: '+(item.bytes_on_disk/1024**3).toFixed(2)+' ГиБ':''].filter(Boolean).join(' · ');more.hidden=!details.textContent;
       progress.hidden=data.active!==item.id;progress.setAttribute('aria-label',item.name);
@@ -608,13 +641,13 @@
       activity.textContent='Выполняется: '+durationText(Date.now()/1000-item.step_started_at)+'. '+(quiet>=60?'Новых сообщений нет уже '+durationText(quiet)+'. Процесс ещё запущен.':'Последняя активность: '+durationText(quiet)+' назад.');
       activity.classList.toggle('warning',quiet>=60);
       button.hidden=item.id==='diarization'&&item.state==='ready'||item.id==='ollama'&&data.active!=='ollama';
-      button.textContent=data.active===item.id?'Остановить':item.state==='error'?'Повторить проверку':'Проверить';button.disabled=!!data.active&&data.active!==item.id;
+      button.textContent=data.active===item.id?'Остановить':item.state==='error'?'Повторить проверку':item.id==='whisper'?'Проверить модель':'Проверить';button.disabled=!!data.active&&data.active!==item.id;
       if(item.id==='ollama'&&data.active===item.id&&item.cancel_requested){button.textContent='Ожидаем завершения запроса…';button.disabled=true;}
       if(item.id==='diarization'&&data.active!==item.id&&$('diarization-device').value==='xpu'&&item.device==='cpu'){button.disabled=true;button.textContent='Для видеокарты нужна подготовка';}
       button.onclick=()=>componentAction(item.id,data.active===item.id?'cancel':'check',item.id==='diarization'?{device:$('diarization-device').value}:item.id==='ollama'?{model:localProvider()==='ollama'?$('ollama-model').value:localConfigs.ollama.savedModel,task:'translation'}:{});
       remove.hidden=!item.path||!!data.active||item.id==='ollama';remove.textContent='Удалить окружение';remove.onclick=()=>{if(window.confirm('Удалить только управляемое приложением окружение? Модели и пользовательские файлы сохранятся.'))componentAction(item.id,'remove',{confirmed:true});};
     }
-    $('component-summary').replaceChildren(...data.components.map(item=>check(item.name,item.state==='ready',componentNames[item.state])));
+    lastComponents=data;componentSummary();
     if(!$('component-root').value)$('component-root').value=data.root;
     $('component-directory').textContent='Модели, окружения и проверенные загрузки: '+data.root+'. При обновлении приложения сохраняются.';
     $('diarization-install').disabled=!!data.active;

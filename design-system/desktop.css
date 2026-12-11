@@ -117,6 +117,11 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .vd-desktop #diagnostics-view .check .vd-status{justify-self:start}
 .vd-desktop #readiness-panel{font-size:var(--vd-label)}
 .vd-desktop footer{display:none}
+/* The side panel is narrow: the state sits under its name instead of squeezing into a sliver column. */
+.vd-desktop #readiness-panel .check{grid-template-columns:minmax(0,1fr);gap:var(--vd-space-1);padding:var(--vd-space-2) 0}
+.vd-desktop #readiness-panel .check .vd-status{justify-self:start;max-width:100%;overflow-wrap:normal;word-break:normal}
+.vd-desktop .component-summary-value{display:flex;flex-wrap:wrap;align-items:center;gap:var(--vd-control-gap)}
+.vd-desktop .component-summary-row{align-items:center}
 /* The document header is short; primary content starts high in the window. */
 .vd-desktop.recording-workspace #workspace{margin:0 0 var(--vd-space-4)}
 .vd-desktop.recording-workspace .run-heading{margin-bottom:var(--vd-space-2)}
