@@ -83,13 +83,15 @@
     requestAnimationFrame(wait);
   });
   const KEY='video-descriptor:ui:workspace', root=document.documentElement;
-  const defaults=()=>({version:1,layout:'side',panels:{video:true,transcript:true,speakers:true,translation:false,notes:false,article:false,technical:false}});
+  const defaults=()=>({version:1,layout:'side',display:'replies',textSize:'normal',panels:{video:true,transcript:true,speakers:true,translation:false,notes:false,article:false,technical:false}});
   function read(){
     const value=defaults();
     try{
       const saved=JSON.parse(localStorage.getItem(KEY));
       if(saved?.version!==1)return value;
       if(['side','stacked'].includes(saved.layout))value.layout=saved.layout;
+      if(['replies','paragraphs'].includes(saved.display))value.display=saved.display;
+      if(['normal','large'].includes(saved.textSize))value.textSize=saved.textSize;
       for(const key of Object.keys(value.panels))if(typeof saved.panels?.[key]==='boolean')value.panels[key]=saved.panels[key];
     }catch(_error){/* Unavailable storage or invalid JSON: safe in-memory defaults. */}
     return value;
@@ -108,11 +110,13 @@
     document.getElementById('workspace-tab-panel').setAttribute('aria-labelledby','workspace-tab-'+value);
   }
   function apply(){
-    root.dataset.workspaceLayout=state.layout;
+    root.dataset.workspaceLayout=state.layout;root.dataset.transcriptDisplay=state.display;root.dataset.transcriptSize=state.textSize;
     for(const [key,value] of Object.entries(state.panels))root.setAttribute('data-view-'+key,String(value));
     if(menu){
       for(const input of menu.querySelectorAll('[data-panel]'))input.checked=state.panels[input.dataset.panel];
       for(const input of menu.querySelectorAll('[name="workspace-layout"]'))input.checked=input.value===state.layout;
+      for(const input of menu.querySelectorAll('[name="transcript-display"]'))input.checked=input.value===state.display;
+      for(const input of menu.querySelectorAll('[name="transcript-size"]'))input.checked=input.value===state.textSize;
     }
     const expand=document.getElementById('expand-player');
     if(expand){expand.textContent=state.layout==='stacked'?'Вернуть сбоку':'Развернуть наверх';expand.setAttribute('aria-pressed',String(state.layout==='stacked'));}
@@ -131,7 +135,7 @@
     else selectTab('transcript');
     apply();
   }
-  function reset(){state.layout='side';state.panels.video=true;state.panels.speakers=true;save();}
+  function reset(){state.layout='side';state.display='replies';state.textSize='normal';state.panels.video=true;state.panels.speakers=true;save();}
   // One controller on all full pages; preferences apply when a recording is opened.
   function place(){
     if(!menu||!menu.open)return;
@@ -155,7 +159,8 @@
   }
   // Runs in the head, before stylesheet/DOM rendering: no secondary-panel flash.
   apply();
-  window.workspaceView={reset,refresh:apply,route,setPanel(key,value){if(key in state.panels&&typeof value==='boolean'){state.panels[key]=value;save();}},setLayout(value){if(['side','stacked'].includes(value)){state.layout=value;save();}}};
+  window.workspaceView={reset,refresh:apply,route,setPanel(key,value){if(key in state.panels&&typeof value==='boolean'){state.panels[key]=value;save();}},setLayout(value){if(['side','stacked'].includes(value)){state.layout=value;save();}},
+    setDisplay(value){if(['replies','paragraphs'].includes(value)){state.display=value;save();}},setTextSize(value){if(['normal','large'].includes(value)){state.textSize=value;save();}}};
   function focusedWorkspace(){return document.getElementById('workspace-tab-panel')?.contains(document.activeElement)&&!tablist?.contains(document.activeElement);}
   window.addEventListener('storage',event=>{if(event.key===KEY||event.key===null){
     const next=read();if(focusedWorkspace()){pendingState=next;return;}pendingState=null;state=next;apply();
@@ -182,13 +187,25 @@
       input.addEventListener('change',()=>{if(input.checked)window.workspaceView.setLayout(value);});
       label.append(input,document.createTextNode(title));layouts.append(label);
     }
+    // Presentation of the transcript only: replies stay separate elements for editing, highlights and find.
+    const reading=(legendText,name,items,set)=>{
+      const group=document.createElement('fieldset'),title=document.createElement('legend');title.textContent=legendText;group.append(title);
+      for(const [value,label] of items){
+        const row=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name=name;input.value=value;
+        input.addEventListener('change',()=>{if(input.checked)set(value);});
+        row.append(input,document.createTextNode(label));group.append(row);
+      }
+      return group;
+    };
+    const display=reading('Показ','transcript-display',[['replies','Реплики'],['paragraphs','Абзацы']],value=>window.workspaceView.setDisplay(value));
+    const size=reading('Размер текста','transcript-size',[['normal','Обычный'],['large','Крупный']],value=>window.workspaceView.setTextSize(value));
     const motion=document.createElement('fieldset'),motionLegend=document.createElement('legend');motionLegend.textContent='Интерфейс';motion.append(motionLegend);
     const motionLabel=document.createElement('label'),motionInput=document.createElement('input');motionInput.type='checkbox';motionInput.id='view-motion';motionInput.dataset.motionToggle='';
     motionLabel.append(motionInput,document.createTextNode('Анимации'));
     const motionNote=document.createElement('p');motionNote.className='vd-help';motionNote.dataset.motionSystemNote='';motionNote.textContent='Анимации отключены в настройках системы.';
     motion.append(motionLabel,motionNote);
     const restore=document.createElement('button');restore.type='button';restore.className='vd-button vd-button--quiet';restore.textContent='Восстановить вид по умолчанию';restore.onclick=reset;
-    content.append(panels,layouts,motion,restore);
+    content.append(panels,layouts,display,size,motion,restore);
     motionInput.checked=motionEnabled();motionNote.hidden=!reduce?.matches;
     // Common chrome adopts this entry; the old navigation is a fallback container.
     const navigation=document.querySelector('.vd-global-nav')||document.querySelector('.sidebar nav');

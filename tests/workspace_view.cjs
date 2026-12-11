@@ -89,8 +89,19 @@ for(const name of ['translation','article','technical'])assert.equal(partial.att
 assert.equal(partial.attrs.has('data-view-future'),false);
 partial.ui.setPanel('article',true);
 assert.deepEqual(JSON.parse(partial.values.get(key)),{
-  version:1,layout:'stacked',panels:{video:false,transcript:true,speakers:true,translation:false,notes:true,article:true,technical:false}
+  version:1,layout:'stacked',display:'replies',textSize:'normal',panels:{video:false,transcript:true,speakers:true,translation:false,notes:true,article:true,technical:false}
 }); // Saving keeps recognized settings and omits unknown fields.
+// Transcript reading options: stored with the preferences, unknown values ignored, reset returns them.
+assert.equal(partial.root.dataset.transcriptDisplay,'replies');assert.equal(partial.root.dataset.transcriptSize,'normal');
+partial.ui.setDisplay('paragraphs');partial.ui.setTextSize('large');partial.ui.setDisplay('wide');partial.ui.setTextSize('huge');
+assert.equal(partial.root.dataset.transcriptDisplay,'paragraphs');assert.equal(partial.root.dataset.transcriptSize,'large');
+assert.deepEqual([JSON.parse(partial.values.get(key)).display,JSON.parse(partial.values.get(key)).textSize],['paragraphs','large']);
+partial.ui.reset();
+assert.equal(partial.root.dataset.transcriptDisplay,'replies');assert.equal(partial.root.dataset.transcriptSize,'normal','reset returns the transcript options');
+const readingSaved=boot(JSON.stringify({version:1,layout:'side',display:'paragraphs',textSize:'large',panels:{}}));
+assert.equal(readingSaved.root.dataset.transcriptDisplay,'paragraphs');assert.equal(readingSaved.root.dataset.transcriptSize,'large');
+const readingBad=boot(JSON.stringify({version:1,layout:'side',display:'wide',textSize:7,panels:{}}));
+assert.equal(readingBad.root.dataset.transcriptDisplay,'replies');assert.equal(readingBad.root.dataset.transcriptSize,'normal');
 const app=boot();
 for(const name of ['video','transcript','speakers','notes','article','translation','technical']){
   app.ui.setPanel(name,false);assert.equal(app.attrs.get('data-view-'+name),'false');

@@ -298,6 +298,13 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .recording-workspace :is(.utterance,.unresolved-interval):is(:hover,:focus-within) .edit-subtitle,.recording-workspace .edit-subtitle:focus-visible{opacity:1}
 .recording-workspace .speaker-name-input{width:180px;max-width:100%;min-height:var(--vd-compact-height)}
 .recording-workspace .speaker-controls>.vd-help:empty{display:none}
+/* «Показ: Абзацы»: follow-up replies of one speaker read as one paragraph; every reply stays its own element. */
+html[data-transcript-display=paragraphs] .recording-workspace .utterance[data-same-speaker]{padding-top:0}
+html[data-transcript-display=paragraphs] .recording-workspace .utterance:has(+ .utterance[data-same-speaker]){padding-bottom:0}
+html[data-transcript-display=paragraphs] .recording-workspace .utterance[data-same-speaker] .reply-heading>:is(.speaker-controls,strong){display:none}
+html[data-transcript-display=paragraphs] .recording-workspace .utterance[data-same-speaker] .timestamp{opacity:0}
+html[data-transcript-display=paragraphs] .recording-workspace .utterance[data-same-speaker]:is(:hover,:focus-within) .timestamp{opacity:1}
+html[data-transcript-size=large] .recording-workspace #speech-feed .utterance{font-size:var(--vd-reading)}
 .recording-workspace .quick-reply-editor{grid-column:2}
 .recording-workspace .quick-reply-editor textarea{min-height:0;padding:1px var(--vd-space-1);resize:none;overflow:hidden;font:inherit;line-height:inherit}
 .recording-workspace .quick-reply-editor .vd-actions{margin-top:var(--vd-space-2)}
