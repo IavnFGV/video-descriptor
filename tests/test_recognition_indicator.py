@@ -59,7 +59,7 @@ def test_screen_reader_hears_constant_text_and_reduced_motion_freezes_phrase():
     assert "spoken.className='visually-hidden';spoken.textContent=LOADING_TEXT" in show
     assert "node.setAttribute('aria-hidden','true')" in show
     assert "const LOADING_TEXT='Загружаем модель распознавания'" in APP_JS
-    assert "if(reducedMotion?.matches)return LOADING_TEXT+'…'" in APP_JS
+    assert "if(!motionAllowed())return LOADING_TEXT+'…'" in APP_JS
     assert "showLoading($('system-status'))" in APP_JS and "showLoading($('bootstrap-message'))" in APP_JS
     assert 'role="status"' in INDEX[INDEX.index('id="system-status"') - 40:INDEX.index('id="system-status"') + 40]
 
@@ -115,8 +115,8 @@ def test_device_phrases_follow_the_attempted_device_and_fallback():
     assert "const FALLBACK_PHRASES={GPU:'Зовём на помощь видеокарту…',CPU:'Зовём на помощь процессор…'}" in APP_JS
     assert 'c.preparing_device,c.preparing_fallback);' in APP_JS
     phrase = APP_JS[APP_JS.index('function loadingPhrase('):APP_JS.index('function paintLoading(')]
-    # Reduced motion and the calm phrase still win over device phrases.
-    assert phrase.index('reducedMotion') < phrase.index('LOADING_CALM_AFTER') < phrase.index('DEVICE_PHRASES')
+    # No motion (OS setting or the switch) and the calm phrase still win over device phrases.
+    assert phrase.index('motionAllowed') < phrase.index('LOADING_CALM_AFTER') < phrase.index('DEVICE_PHRASES')
     assert 'if(turn%3===0)return device;' in phrase
     assert '!Object.values(DEVICE_PHRASES).includes(phrase)' in phrase  # no NPU joke while the CPU loads
     set_loading = APP_JS[APP_JS.index('function setLoading('):APP_JS.index('function showLoading(')]

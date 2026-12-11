@@ -258,6 +258,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             from playback_checks import run
             run(c, wait_for, workspace_ready, out)
             raise SystemExit(0)
+        if '--motion-only' in sys.argv:
+            from motion_checks import run
+            run(c, wait_for, workspace_ready, out)
+            raise SystemExit(0)
         if '--release-harness-only' in sys.argv:
             import argparse
             import importlib.util

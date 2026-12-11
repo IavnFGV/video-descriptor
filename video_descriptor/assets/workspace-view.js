@@ -1,5 +1,36 @@
 /* Presentation preferences only. Never owns recordings, jobs or editor state. */
 (() => {
+  // Motion: the OS setting (prefers-reduced-motion) or the in-app «Анимации» switch turns it off everywhere.
+  // CSS reads data-motion=off on the root; scripts ask vdMotion.allowed() before animating or smooth scrolling.
+  // Kept apart from the workspace preferences: «Восстановить вид по умолчанию» does not touch it.
+  const MOTION_KEY='video-descriptor:ui:motion', reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  function motionEnabled(){
+    try{return JSON.parse(localStorage.getItem(MOTION_KEY))?.enabled!==false;}
+    catch(_error){return true;/* Unavailable storage or invalid JSON: motion on, the OS setting still applies. */}
+  }
+  function applyMotion(){
+    const enabled=motionEnabled();
+    if(enabled)delete document.documentElement.dataset.motion;else document.documentElement.dataset.motion='off';
+    for(const input of document.querySelectorAll('input[data-motion-toggle]'))input.checked=enabled;
+    for(const note of document.querySelectorAll('[data-motion-system-note]'))note.hidden=!reduce?.matches;
+  }
+  if(!window.vdMotion){
+    window.vdMotion={
+      enabled:motionEnabled,
+      allowed:()=>motionEnabled()&&!reduce?.matches,
+      set(enabled){
+        try{localStorage.setItem(MOTION_KEY,JSON.stringify({version:1,enabled:Boolean(enabled)}));}catch(_error){}
+        applyMotion();
+      }
+    };
+    applyMotion();
+    window.addEventListener('storage',event=>{if(event.key===MOTION_KEY||event.key===null)applyMotion();});
+    reduce?.addEventListener?.('change',applyMotion);
+    document.addEventListener('DOMContentLoaded',()=>{
+      applyMotion();
+      document.addEventListener('change',event=>{if(event.target.matches?.('input[data-motion-toggle]'))window.vdMotion.set(event.target.checked);});
+    });
+  }
   if(new URLSearchParams(location.search).get('embedded')==='1')return;
   const KEY='video-descriptor:ui:workspace', root=document.documentElement;
   const defaults=()=>({version:1,layout:'side',panels:{video:true,transcript:true,speakers:true,translation:false,notes:false,article:false,technical:false}});
@@ -101,8 +132,14 @@
       input.addEventListener('change',()=>{if(input.checked)window.workspaceView.setLayout(value);});
       label.append(input,document.createTextNode(title));layouts.append(label);
     }
+    const motion=document.createElement('fieldset'),motionLegend=document.createElement('legend');motionLegend.textContent='Интерфейс';motion.append(motionLegend);
+    const motionLabel=document.createElement('label'),motionInput=document.createElement('input');motionInput.type='checkbox';motionInput.id='view-motion';motionInput.dataset.motionToggle='';
+    motionLabel.append(motionInput,document.createTextNode('Анимации'));
+    const motionNote=document.createElement('p');motionNote.className='vd-help';motionNote.dataset.motionSystemNote='';motionNote.textContent='Анимации отключены в настройках системы.';
+    motion.append(motionLabel,motionNote);
     const restore=document.createElement('button');restore.type='button';restore.className='vd-button vd-button--quiet';restore.textContent='Восстановить вид по умолчанию';restore.onclick=reset;
-    content.append(panels,layouts,restore);
+    content.append(panels,layouts,motion,restore);
+    motionInput.checked=motionEnabled();motionNote.hidden=!reduce?.matches;
     // Common chrome adopts this entry; the old navigation is a fallback container.
     const navigation=document.querySelector('.vd-global-nav')||document.querySelector('.sidebar nav');
     if(!navigation)return;

@@ -1,5 +1,46 @@
 # История изменений
 
+11.12.2026, система движения: токены анимации и переключатель «Анимации» (issue #15):
+- `tokens.css`: `--vd-duration-fast/medium/slow` (150/250/450 ms), `--vd-ease-standard`,
+  `--vd-ease-enter`, `--vd-ease-exit`, `--vd-motion-offset` (4 px), циклы занятости
+  `--vd-loop-spin` (1,2 s) и `--vd-loop-tone` (4,8 s); прежний `--vd-motion` удалён.
+  `prefers-reduced-motion: reduce` и `:root[data-motion=off]` обнуляют длительности;
+  `foundation.css` в обоих случаях снимает animation/transition и плавную прокрутку
+  у всех элементов и `::backdrop` во всех трёх bundles (прежние правила
+  reduced-motion в `components.css`, `surfaces.css`, `workspace.css` объединены);
+- числа времени в transition/animation исходного CSS заменены токенами; hover кнопок,
+  вкладок, пунктов меню и сегментированного переключателя — fast. Меню
+  (`.desktop-menu-content`, `.workspace-view-content`, `.vd-menu-list`) появляются за fast
+  с прозрачностью и подъёмом на 4 px, `dialog:modal` — за medium, `::backdrop` плавно
+  затемняется; закрытие мгновенное. Линия выбранной `.vd-tabs` — `::after` с CSS anchor
+  positioning, переезжает к новой вкладке за medium (в вертикальном списке настроек —
+  полоса слева); без поддержки остаётся прежняя неподвижная линия;
+- `workspace-view.js`: `window.vdMotion` (`enabled`, `allowed`, `set`), ключ
+  `localStorage` `video-descriptor:ui:motion` = `{version:1,enabled}`, атрибут
+  `data-motion="off"` на `<html>` ставится в `<head>` до отрисовки, в том числе во
+  встроенном отчёте. Переключатель «Анимации» — `#view-motion` в «Вид → Интерфейс» и
+  `#settings-motion` в «Настройки AI → Дополнительно → Интерфейс»; «Восстановить вид по
+  умолчанию» его не меняет. При системном запрете движения рядом видна подсказка.
+  Индикатор загрузки распознавания (`app.js`), плавная прокрутка в `speech.js` и
+  inline-скрипте отчёта проверяют `vdMotion.allowed()`;
+- кнопка скорости `#playback-rate` стала secondary compact с рамкой (`player-rate`:
+  ширина 8ch, tabular-nums), «1×» и «1,75×» одной ширины;
+- `MASTER.md` (строка «Движение» и раздел «Движение»), `CONTRACTS.md` (раздел
+  «Движение и переключатель «Анимации»», индикатор загрузки, кнопка скорости),
+  `pages/workspace.md`, `docs/development/workspace-view.md`;
+- `tests/test_motion_system.py`, проверки переключателя в `tests/workspace_view.cjs`,
+  `scripts/motion_checks.py` и режим `verify-recording-ui.py --motion-only`.
+Проверено: `verify-recording-ui.py --motion-only` в headless Edge 158 на временной папке
+(вычисленные animation/transition меню «Вид» и «Справка», диалога «Сочетания клавиш»,
+его `::backdrop` и линии вкладок при включённом движении, выключенных «Анимациях» и
+эмулированном `prefers-reduced-motion`; линия во время смены вкладки движется, без
+движения — нет; сохранение после перезагрузки, общий переключатель в настройках,
+сброс вида его не меняет; меню и диалог открываются, закрываются по Escape и
+возвращают фокус; кнопка скорости одной ширины и в один ряд при 1000 и 1200 px),
+`--inline-edit-only`, `--playback-only`, `--find-replace-only`, `ui-screenshots.py`
+(все страницы, 1000 и 1440 px, без горизонтального переполнения), `check-fast.py`.
+В установленном WebView2 и с системной настройкой Windows не проверялось.
+
 11.12.2026, ход обработки и уведомления Windows (issue #21):
 - оболочка показывает измеренный ход текущего этапа на панели задач, не оценивая
   общее время. Изменения очереди будят опрос; при нескольких заданиях ход не суммируется;

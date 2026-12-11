@@ -368,7 +368,8 @@ function followNotes(){
   for(let parent=target.parentElement;parent&&parent!==container;parent=parent.parentElement){
     if(parent.tagName==='DETAILS')parent.open=true;
   }
-  target.scrollIntoView({behavior:'smooth',block:'start'});
+  const smooth=window.vdMotion?window.vdMotion.allowed():!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView({behavior:smooth?'smooth':'auto',block:'start'});
 }
 video.addEventListener('timeupdate',sync);
 video.addEventListener('seeked',()=>{sync();followNotes();});

@@ -98,13 +98,30 @@
   --vd-dialog-width: 560px;
   --vd-editor-width: 760px;
   --vd-reading-width: 76ch;
-  --vd-motion: 150ms;
   --vd-layer-sticky: 10;
   --vd-menu-height: 44px;
   --vd-desktop-panel-radius: 8px;
   --vd-desktop-gap: 16px;
   --vd-desktop-reading: 16px;
+  /* Motion: calm and purposeful, never decorative. fast — hover and colour, medium — menus,
+     dialogs and the tab indicator, slow — page-level changes. Enter decelerates, exit accelerates. */
+  --vd-duration-fast: 150ms;
+  --vd-duration-medium: 250ms;
+  --vd-duration-slow: 450ms;
+  --vd-ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --vd-ease-enter: cubic-bezier(0, 0, 0, 1);
+  --vd-ease-exit: cubic-bezier(.3, 0, 1, 1);
+  --vd-motion-offset: 4px;
+  /* Busy indicators: one revolution and one full colour cycle */
+  --vd-loop-spin: 1.2s;
+  --vd-loop-tone: 4.8s;
 }
+/* No motion: the Windows/OS setting or the in-app «Анимации» switch (data-motion=off on the root).
+   foundation.css also stops loops and smooth scrolling for both. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --vd-duration-fast: 0s; --vd-duration-medium: 0s; --vd-duration-slow: 0s; }
+}
+:root[data-motion=off] { --vd-duration-fast: 0s; --vd-duration-medium: 0s; --vd-duration-slow: 0s; }
 
 /* Source: design-system/components.css */
 /* Shared production components, also used by the isolated reference. */
@@ -130,7 +147,6 @@
 .vd-shortcuts kbd{padding:0 var(--vd-space-1);border:1px solid var(--vd-border-strong);border-radius:var(--vd-radius-control);background:var(--vd-subtle);font:inherit;font-size:var(--vd-label);white-space:nowrap}
 .vd-actions{display:flex;align-items:center;gap:var(--vd-control-gap);flex-wrap:wrap}
 .vd-button:focus-visible,.vd-link:focus-visible,.vd-input:focus-visible,.vd-select:focus-visible,.vd-textarea:focus-visible{outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
-@media(prefers-reduced-motion:reduce){.vd-button{transition:none}}
 @media(forced-colors:active){.vd-button:focus-visible,.vd-link:focus-visible,.vd-input:focus-visible,.vd-select:focus-visible,.vd-textarea:focus-visible,.vd-file:focus-within{outline-color:Highlight}}
 
 .vd-input::placeholder,.vd-textarea::placeholder{color:var(--vd-muted);opacity:1}
@@ -153,7 +169,7 @@
 
 /* Catalogue rows share the library row: name, secondary meta, optional action. */
 .record-list{display:grid;gap:var(--vd-space-1);padding:var(--vd-space-2);background:var(--vd-surface);border:1px solid var(--vd-border);border-radius:var(--vd-radius-card)}
-.record-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title action' 'meta action';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-3);margin:0;border:0;border-radius:var(--vd-radius-control);background:transparent;transition:background-color var(--vd-motion)}
+.record-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title action' 'meta action';column-gap:var(--vd-space-4);row-gap:2px;align-items:center;padding:var(--vd-space-3);margin:0;border:0;border-radius:var(--vd-radius-control);background:transparent;transition:background-color var(--vd-duration-fast) var(--vd-ease-standard)}
 .record-row:hover{background:var(--vd-subtle)}
 .record-row>.record-row-link{grid-area:title;font-size:var(--vd-body);min-width:0;color:var(--vd-text);font-weight:var(--vd-medium);text-decoration:none;overflow-wrap:anywhere}
 .record-row-link::after{content:'';position:absolute;inset:0;border-radius:inherit}
@@ -234,7 +250,6 @@ dialog.reply-editor{width:min(var(--vd-editor-width),calc(100% - 2 * var(--vd-sp
 .subtitle-tools,.notes-actions,.finish-actions{margin:var(--vd-group-gap) 0}
 .construction-actions a[download]{display:inline-flex;padding:var(--vd-space-2) var(--vd-space-3);border:1px solid var(--vd-border);border-radius:var(--vd-radius-control);min-height:var(--vd-control-height);align-items:center}
 @media(max-width:800px){body{padding:var(--vd-space-4)}section,article{padding:var(--vd-space-4)}.vd-global-nav{gap:var(--vd-space-1)}body>.sidebar-toggle{display:none}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media(forced-colors:active){:focus-visible{outline-color:Highlight}.badge,.counter{border:1px solid CanvasText}}
 
 @media(min-width:801px){
@@ -305,6 +320,8 @@ body.recording-workspace:has(>.vd-global-nav){max-width:none}
 .player-toolbar,.player-actions,.recording-actions{display:flex;align-items:center;gap:var(--vd-space-3);flex-wrap:wrap}
 .player-toolbar{justify-content:space-between;margin-bottom:var(--vd-space-3)}
 .player-actions label{display:flex;align-items:center;gap:var(--vd-space-2)}
+/* Playback speed: a compact bordered button with a steady width, so «1×» reads as a control and «1,75×» does not shift the row. */
+.player-rate{min-width:8ch;font-variant-numeric:tabular-nums}
 .recording-workspace .studio-layout{grid-template-columns:minmax(0,42fr) minmax(0,58fr)}
 .recording-workspace #shared-player{position:static}
 .recording-workspace .player-card video{aspect-ratio:16/9;max-height:none;object-fit:contain}
@@ -339,9 +356,8 @@ body.recording-workspace:has(>.vd-global-nav){max-width:none}
 .diarization-ring circle{fill:none;stroke-width:3}
 .diarization-ring-track{stroke:var(--vd-border)}
 .diarization-ring-value{stroke:var(--vd-accent);stroke-linecap:round}
-.diarization-ring.indeterminate svg{animation:vd-diarization-spin 1.2s linear infinite}
+.diarization-ring.indeterminate svg{animation:vd-diarization-spin var(--vd-loop-spin) linear infinite}
 @keyframes vd-diarization-spin{to{transform:rotate(270deg)}}
-@media(prefers-reduced-motion:reduce){.diarization-ring.indeterminate svg{animation:none}}
 
 .recording-request-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--vd-control-gap) var(--vd-group-gap)}
 .recording-request-state{display:flex;align-items:center;flex:1 1 15rem;min-width:0;gap:var(--vd-control-gap);overflow-wrap:anywhere}
@@ -400,6 +416,7 @@ body.recording-workspace:has(>.vd-global-nav){max-width:none}
 .workspace-view-content input{flex:none;width:auto;min-height:0;margin:0}
 .workspace-view-content input[type=radio]{accent-color:var(--vd-accent)}
 .workspace-view-content button{white-space:normal;text-align:left}
+.workspace-view-content fieldset>p{margin:0}
 .vd-global-nav>.workspace-view-menu>summary{display:block;padding:var(--vd-space-2) var(--vd-space-3);border-radius:var(--vd-radius-control);font-weight:var(--vd-medium);color:var(--vd-accent)}
 .vd-global-nav>.workspace-view-menu>summary:hover{background:var(--vd-subtle)}
 .vd-global-nav>.workspace-view-menu[open]>summary{background:var(--vd-accent-tint)}
@@ -611,11 +628,12 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .loading-time{flex:none;font-variant-numeric:tabular-nums}
 /* Loading glyph: changes shape and runs through the speaker tones; replaces the header dot while loading. */
 .desktop-header .system-summary .dot.loading{display:none}
-.loading-glyph{flex:none;display:inline-block;width:1.25em;text-align:center;font-weight:var(--vd-medium);animation:vd-loading-tone 4.8s steps(1) infinite}
-.loading-glyph::before{content:'✻';display:inline-block;animation:vd-loading-shape 1.2s steps(1) infinite;animation-delay:inherit}
+.loading-glyph{flex:none;display:inline-block;width:1.25em;text-align:center;font-weight:var(--vd-medium);animation:vd-loading-tone var(--vd-loop-tone) steps(1) infinite}
+.loading-glyph::before{content:'✻';display:inline-block;animation:vd-loading-shape var(--vd-loop-spin) steps(1) infinite;animation-delay:inherit}
 @keyframes vd-loading-shape{0%{content:'·'}10%{content:'✢'}20%{content:'✳'}30%{content:'✶'}40%{content:'✻'}50%{content:'✽'}60%{content:'✻'}70%{content:'✶'}80%{content:'✳'}90%{content:'✢'}}
 @keyframes vd-loading-tone{0%{color:var(--vd-speaker-1)}12.5%{color:var(--vd-speaker-5)}25%{color:var(--vd-speaker-2)}37.5%{color:var(--vd-speaker-4)}50%{color:var(--vd-speaker-3)}62.5%{color:var(--vd-speaker-7)}75%{color:var(--vd-speaker-8)}87.5%{color:var(--vd-speaker-6)}}
 @media(prefers-reduced-motion:reduce){.loading-glyph,.loading-glyph::before{animation:none}.loading-glyph{color:var(--vd-info)}}
+[data-motion=off] .loading-glyph{color:var(--vd-info)}
 @media(max-width:800px){.desktop-header #system-status .loading-phrase,.desktop-header #system-status .loading-separator{display:none}}
 .vd-desktop #bootstrap-notice[data-scope=new]{background:var(--vd-info-bg)}
 #bootstrap-message:has(.loading-phrase){display:flex;min-width:0}
@@ -691,6 +709,7 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .desktop-settings-index.vd-tabs{grid-column:1;grid-row:1/span 20;position:sticky;top:calc(var(--vd-menu-height) + var(--vd-space-4));flex-direction:column;flex-wrap:nowrap;gap:var(--vd-space-1);border-bottom:0}
 .desktop-settings-index.vd-tabs>[role=tab]{justify-content:space-between;width:100%;min-height:var(--vd-control-height);margin:0;padding:var(--vd-space-2) var(--vd-space-3);border-radius:var(--vd-radius-control);text-align:left;white-space:normal;display:flex;align-items:center;gap:var(--vd-space-2)}
 .desktop-settings-index.vd-tabs>[role=tab][aria-selected=true]{background:var(--vd-surface);box-shadow:inset 3px 0 0 var(--vd-accent)}
+@supports(anchor-name:--vd-tab){.desktop-settings-index.vd-tabs>[role=tab][aria-selected=true]{box-shadow:none}.desktop-settings-index.vd-tabs::after{top:anchor(top);right:auto;width:3px;height:auto;border-radius:var(--vd-radius-control) 0 0 var(--vd-radius-control)}}
 .desktop-settings-index .vd-status{padding:0 var(--vd-space-2);font-size:var(--vd-caption)}
 .vd-desktop #setup-wizard>[role=tabpanel]{grid-column:2;margin:0;min-width:0}
 .vd-desktop #setup-wizard>.ai-section{padding:var(--vd-space-6);scroll-margin-top:calc(var(--vd-menu-height) + var(--vd-space-4))}
@@ -806,7 +825,7 @@ html:not([data-workspace-tab=all]) .vd-desktop.recording-workspace.has-recording
 button,input,select,textarea{font:inherit}
 .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
-.vd-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--vd-space-2);min-height:var(--vd-control-height);padding:0 var(--vd-space-4);border:1px solid var(--vd-border-strong);border-radius:var(--vd-radius-control);background:var(--vd-surface);color:var(--vd-text);font-size:var(--vd-body);font-weight:var(--vd-normal);line-height:1.2;text-align:center;text-decoration:none;white-space:nowrap;vertical-align:middle;cursor:pointer;user-select:none;transition:color var(--vd-motion),background-color var(--vd-motion),border-color var(--vd-motion)}
+.vd-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--vd-space-2);min-height:var(--vd-control-height);padding:0 var(--vd-space-4);border:1px solid var(--vd-border-strong);border-radius:var(--vd-radius-control);background:var(--vd-surface);color:var(--vd-text);font-size:var(--vd-body);font-weight:var(--vd-normal);line-height:1.2;text-align:center;text-decoration:none;white-space:nowrap;vertical-align:middle;cursor:pointer;user-select:none;transition:var(--vd-duration-fast) var(--vd-ease-standard);transition-property:color,background-color,border-color}
 .vd-button:hover{background:var(--vd-subtle);border-color:var(--vd-control);color:var(--vd-text)}
 .vd-button:active{background:var(--vd-hover)}
 .vd-button--primary{background:var(--vd-accent);border-color:var(--vd-accent);color:var(--vd-inverse);font-weight:var(--vd-medium)}
@@ -842,15 +861,21 @@ button,input,select,textarea{font:inherit}
 .vd-range{width:100%;accent-color:var(--vd-accent)}
 
 .vd-tabs{display:flex;flex-wrap:wrap;gap:var(--vd-space-1);margin:0;padding:0;list-style:none;border-bottom:1px solid var(--vd-border)}
-.vd-tabs>[role=tab]{position:relative;display:block;min-height:40px;margin-bottom:-1px;padding:var(--vd-space-2) var(--vd-space-3);border:0;border-radius:var(--vd-radius-control) var(--vd-radius-control) 0 0;background:transparent;color:var(--vd-muted);font-size:var(--vd-body);font-weight:var(--vd-normal);text-decoration:none;cursor:pointer}
+.vd-tabs>[role=tab]{position:relative;display:block;min-height:40px;margin-bottom:-1px;padding:var(--vd-space-2) var(--vd-space-3);border:0;border-radius:var(--vd-radius-control) var(--vd-radius-control) 0 0;background:transparent;color:var(--vd-muted);font-size:var(--vd-body);font-weight:var(--vd-normal);text-decoration:none;cursor:pointer;transition:var(--vd-duration-fast) var(--vd-ease-standard);transition-property:color,background-color}
 .vd-tabs>[role=tab]:hover{color:var(--vd-text);background:var(--vd-subtle)}
 .vd-tabs>[role=tab]:is(:disabled,[aria-disabled=true]){cursor:default}
 .vd-tabs>[role=tab]:disabled{color:var(--vd-muted);pointer-events:none}
 .vd-tabs>[role=tab][aria-selected=true]{color:var(--vd-text);background:transparent;font-weight:var(--vd-medium);box-shadow:inset 0 -2px 0 var(--vd-accent)}
+/* One accent line follows the selected tab (anchor positioning); without support the inset line above stays. */
+@supports(anchor-name:--vd-tab){
+  .vd-tabs{position:relative;anchor-scope:--vd-tab}
+  .vd-tabs>[role=tab][aria-selected=true]{anchor-name:--vd-tab;box-shadow:none}
+  .vd-tabs::after{content:'';position:absolute;position-anchor:--vd-tab;left:anchor(left);right:anchor(right);bottom:anchor(bottom);height:2px;background:var(--vd-accent);pointer-events:none;transition:var(--vd-duration-medium) var(--vd-ease-standard);transition-property:left,right,top,bottom}
+}
 
 /* Segmented control: one bordered group, the pressed option is filled. */
 .vd-mode-switch{display:inline-flex;padding:2px;gap:2px;border:1px solid var(--vd-border);border-radius:var(--vd-radius-control);background:var(--vd-subtle);vertical-align:middle}
-.vd-mode-switch>button{min-height:28px;padding:var(--vd-space-1) var(--vd-space-3);border:0;border-radius:4px;background:transparent;color:var(--vd-muted);font-size:var(--vd-label);font-weight:var(--vd-normal);cursor:pointer}
+.vd-mode-switch>button{min-height:28px;padding:var(--vd-space-1) var(--vd-space-3);border:0;border-radius:4px;background:transparent;color:var(--vd-muted);font-size:var(--vd-label);font-weight:var(--vd-normal);cursor:pointer;transition:var(--vd-duration-fast) var(--vd-ease-standard);transition-property:color,background-color}
 .vd-mode-switch>button:hover{color:var(--vd-text)}
 .vd-mode-switch>button[aria-pressed=true]{background:var(--vd-surface);color:var(--vd-text);font-weight:var(--vd-medium);box-shadow:0 1px 2px var(--vd-shadow-color)}
 
@@ -869,24 +894,32 @@ button,input,select,textarea{font:inherit}
 .vd-menu>summary::-webkit-details-marker{display:none}
 .vd-menu>summary::before{content:none}
 .vd-menu-list{position:absolute;z-index:calc(var(--vd-layer-sticky) + 1);top:calc(100% + var(--vd-space-1));right:0;display:grid;min-width:180px;padding:var(--vd-space-1);background:var(--vd-surface);border:1px solid var(--vd-border);border-radius:var(--vd-radius-card);box-shadow:var(--vd-shadow-menu)}
-.vd-menu-list>:is(a,button){display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;gap:var(--vd-space-2);min-height:var(--vd-compact-height);margin:0;padding:var(--vd-space-1) var(--vd-space-3);border:0;border-radius:var(--vd-radius-control);background:transparent;color:var(--vd-text);font-size:var(--vd-label);text-align:left;text-decoration:none;white-space:nowrap;cursor:pointer}
+.vd-menu-list>:is(a,button){display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;gap:var(--vd-space-2);min-height:var(--vd-compact-height);margin:0;padding:var(--vd-space-1) var(--vd-space-3);border:0;border-radius:var(--vd-radius-control);background:transparent;color:var(--vd-text);font-size:var(--vd-label);text-align:left;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background-color var(--vd-duration-fast) var(--vd-ease-standard)}
 .vd-menu-list>:is(a,button):hover{background:var(--vd-subtle)}
 .vd-menu-list>.vd-menu-danger{color:var(--vd-danger)}
 .vd-menu-list>hr{margin:var(--vd-space-1) 0;border:0;border-top:1px solid var(--vd-border)}
 .desktop-menu-content>:is(a,button){box-sizing:border-box;min-height:var(--vd-compact-height);padding:var(--vd-space-1) var(--vd-space-3);border:0;border-radius:var(--vd-radius-control);color:var(--vd-text);background:transparent;font:inherit;font-weight:var(--vd-normal);text-decoration:none}
 .desktop-menu-content>:is(a,button):hover{background:var(--vd-subtle)}
+/* Menus and modal dialogs appear with a short fade and a small rise; closing is instant. */
+:is(.desktop-menu,.workspace-view-menu,.vd-menu)[open]>:is(.desktop-menu-content,.workspace-view-content,.vd-menu-list){animation:vd-enter var(--vd-duration-fast) var(--vd-ease-enter)}
+dialog:modal{animation:vd-enter var(--vd-duration-medium) var(--vd-ease-enter)}
+dialog:modal::backdrop{animation:vd-fade var(--vd-duration-medium) var(--vd-ease-standard)}
+@keyframes vd-enter{from{opacity:0;transform:translateY(var(--vd-motion-offset))}}
+@keyframes vd-fade{from{opacity:0}}
 
 /* Disclosure: replace the native triangle with one chevron everywhere. */
 summary{list-style:none}
 summary::-webkit-details-marker{display:none}
 :where(details:not(.desktop-menu,.workspace-view-menu,.vd-menu))>summary{display:flex;align-items:center;gap:var(--vd-space-2);width:fit-content;max-width:100%}
-:where(details:not(.desktop-menu,.workspace-view-menu,.vd-menu))>summary::before{content:'';flex:none;width:16px;height:16px;background:var(--vd-icon-chevron) no-repeat center/16px;transform:rotate(-90deg);transition:transform var(--vd-motion)}
+:where(details:not(.desktop-menu,.workspace-view-menu,.vd-menu))>summary::before{content:'';flex:none;width:16px;height:16px;background:var(--vd-icon-chevron) no-repeat center/16px;transform:rotate(-90deg);transition:transform var(--vd-duration-fast) var(--vd-ease-standard)}
 :where(details[open]:not(.desktop-menu,.workspace-view-menu,.vd-menu))>summary::before{transform:none}
 
 .vd-dialog{color:var(--vd-text);background:var(--vd-surface)}
 :is(.vd-button,.vd-input,.vd-select,.vd-textarea,.vd-check,.vd-range,.vd-tabs>[role=tab],.vd-mode-switch>button,.vd-menu-list>*,summary):focus-visible{outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset);box-shadow:none}
 [hidden]{display:none!important}
-@media(prefers-reduced-motion:reduce){.vd-button,summary::before{transition:none}}
+/* No motion (OS setting or data-motion=off): durations are already zero; this also stops loops and smooth scrolling. */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+[data-motion=off],[data-motion=off] *,[data-motion=off] *::before,[data-motion=off] *::after,[data-motion=off] ::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(forced-colors:active){
   :focus-visible{outline-color:Highlight}
   .vd-status,.vd-button{border:1px solid CanvasText}

@@ -92,9 +92,10 @@
 через 5 с. Узел индикатора строится один раз: экранный диктор слышит постоянный
 `visually-hidden` текст «Загружаем модель распознавания», фраза и таймер — `aria-hidden`.
 Перед фразой `.loading-glyph` (`aria-hidden`): CSS-анимация меняет символ
-(· ✢ ✳ ✶ ✻ ✽, 1,2 с) и цвет по `--vd-speaker-1..8` (4,8 с); случайная отрицательная
+(· ✢ ✳ ✶ ✻ ✽, `--vd-loop-spin` 1,2 с) и цвет по `--vd-speaker-1..8` (`--vd-loop-tone` 4,8 с); случайная отрицательная
 `animation-delay` начинает каждый индикатор с разного кадра и цвета; JS-таймеров нет.
-`prefers-reduced-motion`: фраза и символ постоянные (`--vd-info`), таймер идёт. В шапке
+Без движения (`prefers-reduced-motion` или выключенные «Анимации», `vdMotion.allowed()`):
+фраза и символ постоянные (`--vd-info`), таймер идёт. В шапке
 индикатор информационного тона, символ заменяет точку (`.dot.loading` скрыта), фраза
 обрезается `…`, таймер виден всегда; до 800 px — символ и таймер. Ошибка: «Не удалось загрузить модель распознавания»
 и кнопка `#prepare-speech`; готово — шапка молчит, как прежде.
@@ -433,7 +434,8 @@ keys и так выключены. Сочетания не меняют «Сле
 видео (`#follow` снимается), и не трогают следование текста за видео: открытое поле
 правки остаётся на месте. `recordingUI` дополнен `replyIndexAt(time)` (между репликами —
 последняя начавшаяся) и `replyStart(index)`; новых API и записей на диск нет.
-Скорость: `#playback-rate` (`vd-button--quiet vd-button--compact`, текст «N×», `aria-label` «Скорость N×»),
+Скорость: `#playback-rate` (`vd-button vd-button--compact player-rate` — secondary с рамкой,
+постоянная ширина 8ch и tabular-nums, текст «N×», `aria-label` «Скорость N×»),
 первая в `.player-actions`; щелчок перебирает 0.75/1/1.25/1.5/1.75/2. Значение
 хранится в `localStorage` `video-descriptor:ui:playback` = `{version:1,rate}`
 (0.25–4, иначе 1), применяется к `playbackRate` и `defaultPlaybackRate` (переживает
@@ -584,6 +586,38 @@ Checkbox меню «Вид» возвращает совместимый реж�
 | Удаление | POST `/api/delete-version`, `/api/delete-notes` | подтверждение, busy запрет, исходный файл и другие версии сохраняются |
 | Редактор notes | относительные GET/POST `editor.json` `{text,revision}` и `title.json` `{title}` | edit conflict, notes.user.md, Ctrl+S, draft key/recovery, beforeunload и `notesEditorDirty`, сохранение не равно скачивание |
 | Export | `/api/subtitles?folder=&language=original|ru&format=srt|vtt`; `/api/transcript-text?folder=`; construction-download; Markdown Blob из editor | actual MIME/filename, язык, revision, таймкоды и id; неизвестный end_ts=-1 не выдумывать |
+
+## Движение и переключатель «Анимации» — 11.12.2026
+
+Политика и токены — в [MASTER](MASTER.md), раздел «Движение». `workspace-view.js`
+(в `<head>` всех полных страниц, до проверки `embedded=1`, поэтому и во встроенном
+отчёте) читает `localStorage` `video-descriptor:ui:motion` = `{version:1,enabled}`;
+нет значения, другая версия, ошибка JSON или недоступное хранилище — включено.
+Выключено — `<html data-motion="off">`, включено — атрибута нет. API
+`window.vdMotion`: `enabled()` — значение переключателя, `allowed()` — переключатель
+и отсутствие `prefers-reduced-motion: reduce`, `set(boolean)` — запись и применение.
+Любой `input[data-motion-toggle]` синхронизируется со значением и меняет его;
+`[data-motion-system-note]` виден только при системном запрете движения. Событие
+`storage` и смена системной настройки применяются без перезагрузки.
+
+Переключатели: `#view-motion` в «Вид → Интерфейс» открытой записи и `#settings-motion`
+на Windows в «Настройки AI → Дополнительно → Интерфейс». «Восстановить вид по
+умолчанию» пишет только `video-descriptor:ui:workspace`: «Анимации» — предпочтение
+доступности, а не раскладка. Значение не пишется в записи и не уходит на сервер.
+
+CSS: `tokens.css` обнуляет `--vd-duration-*` для `prefers-reduced-motion: reduce` и
+`:root[data-motion=off]`; `foundation.css` в обоих случаях ставит `animation:none`,
+`transition:none` и `scroll-behavior:auto` всем элементам, псевдоэлементам и
+`::backdrop`. Правило есть во всех трёх bundles. Меню (`.desktop-menu-content`,
+`.workspace-view-content`, `.vd-menu-list` при `[open]`) — `vd-enter` за fast;
+`dialog:modal` — `vd-enter` за medium, `::backdrop` — `vd-fade`. Линия `.vd-tabs` —
+`::after`, привязанный к `[aria-selected=true]` через `anchor-name: --vd-tab` и
+`anchor-scope`; transition `left/right/top/bottom` за medium. Закрытие меню и
+диалогов мгновенное. JS: `speech.js`, inline-скрипт отчёта (`report.py`) и
+индикатор загрузки в `app.js` проверяют `vdMotion.allowed()`; без `workspace-view.js`
+(страница `/speech`) — только системную настройку.
+
+Проверка: `verify-recording-ui.py --motion-only` (`scripts/motion_checks.py`).
 
 ## Состояния и представление
 

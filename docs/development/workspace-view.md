@@ -50,7 +50,10 @@ conventions and is scoped to WebView2/browser origin/profile, not recording fold
 It is not shared automatically between distinct ports or browser profiles.
 Unknown versions use defaults; invalid fields are ignored; blocked storage falls
 back to memory. Storage events synchronize other windows of the same origin.
-Reset writes only this key. The old player position key is no longer read; the
+Reset writes only this key. The «Анимации» switch in the same menu has its own key,
+`video-descriptor:ui:motion` (`{version:1,enabled}`), applied as `data-motion="off"` on
+the root; reset leaves it unchanged (see the motion contract in
+[CONTRACTS](../../design-system/CONTRACTS.md)). The old player position key is no longer read; the
 existing expand-player button delegates to this same layout owner.
 
 CSS Grid places video left/transcript right on wide windows, or video above speech
