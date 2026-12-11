@@ -167,6 +167,8 @@ html[data-workspace-layout=stacked] .recording-workspace.has-recording #stage-sp
 html[data-view-video=false] .recording-workspace.has-recording #stage-speech{grid-column:1;grid-row:1}
 html[data-view-video=false] .recording-workspace #shared-player,
 html[data-view-speakers=false] .recording-workspace #recording-diarize,
+#speaker-names .speaker-name-row{display:flex;gap:var(--vd-space-2);align-items:end}
+#speaker-names .speaker-name-row label{flex:1;min-width:0}
 html[data-view-speakers=false] .recording-workspace #toggle-speaker-names,
 html[data-view-speakers=false] .recording-workspace #speaker-settings,
 html[data-view-speakers=false] .recording-workspace #speech-feed .speaker-controls:not(:has(.speaker-name-input:not([hidden]))) .speaker-select,

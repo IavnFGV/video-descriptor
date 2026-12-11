@@ -86,7 +86,7 @@ def describe(event):
               'notes_saved': 'Правки конспекта сохранены', 'recovery_saved': 'Исправленный ответ сохранён',
               'generation_failed': 'Ошибка генерации'}
     labels.update(component_state='Состояние компонента', storage_state='Состояние хранилища')
-    labels.update(transcript_edited='Правки расшифровки сохранены', speaker_names_saved='Имена участников сохранены',
+    labels.update(transcript_edited='Правки расшифровки сохранены', speaker_names_saved='Имена участников сохранены', speakers_merged='Участники объединены',
                   recording_title_saved='Название записи сохранено')
     labels.update(speech_timestamps_recovery_started='Восстановление таймкодов',
                   speech_timestamps_recovery_finished='Таймкоды восстановлены',

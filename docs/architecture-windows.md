@@ -271,6 +271,18 @@ API, хранилище и WinForms host не менялись (browser accelera
 `windows-app/ui/app.js` эти сочетания не подключает.
 Контракт — в [CONTRACTS](../design-system/CONTRACTS.md).
 
+11.12.2026: объединение участников — `/api/speech-edit` получил действие `merge_speakers`
+`{folder,revision,action,source,target}`: под прежним `EDIT_LOCK`, revision guard, лимитом тела и
+HTTP audit (`speakers_merged`, без имён и текста) переносит все реплики `source` к `target` одной записью
+`transcript-edits.json`. Меняется только `speaker`; id, start/end (включая `end=-1`), текст и переводы
+сохраняются. Присоединённый участник попадает в `hidden_speakers` того же файла и исчезает из
+`speaker_options`, пока им не пользуется ни одна реплика; `speech.json` и `speaker_names` не меняются.
+`restore` принимает необязательный `hidden_speakers` (список проверяется по известным участникам), поэтому
+одна отмена возвращает реплики и участника, а повтор — объединение. Отчёты пересобираются как после
+других правок; реплика без конца (`end=-1`) не входит в источник отчёта, поэтому в этом случае пересборка
+пропускается (событие `report_refresh_skipped`), а сохранённые данные остаются.
+Контракт — в [CONTRACTS](../design-system/CONTRACTS.md).
+
 11.12.2026: поиск и замена в расшифровке — общий asset `find-replace.js` на странице
 `/create` (shared web и нативное окно). Подсветка — CSS Custom Highlight API в браузерной
 части. `/api/speech-edit` получил действие `replace` `{folder,revision,action,changes:

@@ -95,7 +95,7 @@
     } catch (error) { $('run-message').textContent = error.message; }
     finally { button.disabled = false; }
   }
-  let namesFolder = null, namesLoadingFolder = null;
+  let namesFolder = null, namesLoadingFolder = null, namesBase = {};
   async function loadSpeakerNames() {
     const folder = lastSnapshot?.folder;
     if ($('speaker-settings').hidden || !folder || namesFolder === folder || namesLoadingFolder === folder) return;
@@ -107,14 +107,29 @@
       if (lastSnapshot?.folder !== folder) return;
       const result = data.result;
       if (!result || result.status !== 'done') throw Error('Имена доступны после завершения распознавания');
-      const names = [...new Set([...result.segments.map(row => row.speaker).filter(Boolean), ...Object.keys(result.speaker_names || {})])];
+      // speaker_options already leaves out participants merged into another one.
+      const names = [...new Set([...result.segments.map(row => row.speaker).filter(Boolean), ...(result.speaker_options || Object.keys(result.speaker_names || {})).filter(id => id !== 'unknown')])];
+      const spoken = new Set(result.segments.map(row => row.speaker));
       $('speaker-names').replaceChildren(...names.map(speaker => {
         const count=result.segments.filter(row=>row.speaker===speaker).length;
         const label = text('label', (result.speaker_names?.[speaker] || (speaker==='unknown'?'Участник не указан':speaker))+' · реплик: '+count), input = document.createElement('input');input.className='vd-input';
         input.dataset.speaker = speaker; input.maxLength = 100; input.placeholder = 'Имя участника';
-        input.value = result.speaker_names?.[speaker] || ''; label.append(input); return label;
+        input.value = result.speaker_names?.[speaker] || ''; label.append(input);
+        if (speaker === 'unknown' || !spoken.has(speaker)) return label;
+        const merge = text('button', 'Объединить с…', 'vd-button vd-button--quiet vd-button--compact'); merge.type = 'button';
+        merge.dataset.mergeSpeaker = speaker;
+        merge.setAttribute('aria-label', 'Объединить участника ' + (result.speaker_names?.[speaker] || speaker) + ' с другим участником');
+        merge.onclick = async () => {
+          merge.disabled = true;
+          try {
+            const saved = await window.mergeSpeakers({...result, folder}, speaker, saved => { namesFolder = null; savedSpeech(saved, folder); loadSpeakerNames(); });
+            if (saved) $('speaker-names-status').textContent = 'Участники объединены. Отменить можно кнопкой «Отменить».';
+          } catch (error) { $('speaker-names-status').textContent = error.message; }
+          finally { merge.disabled = false; }
+        };
+        const row = text('div', '', 'speaker-name-row'); row.append(label, merge); return row;
       }));
-      namesFolder = folder;
+      namesFolder = folder; namesBase = result.speaker_names || {};
       $('speaker-names-status').textContent = names.length ? 'Введите имена вместо обозначений голосов. Они применятся ко всей расшифровке.' : 'В этой записи голоса не выделены.';
     } catch (error) { if (lastSnapshot?.folder === folder) $('speaker-names-status').textContent = error.message; }
     finally {
@@ -134,7 +149,8 @@
     if (!folder) return;
     const button = event.submitter; button.disabled = true;
     try {
-      const names = Object.fromEntries([...$('speaker-names').querySelectorAll('input')].map(input => [input.dataset.speaker, input.value.trim()]));
+      // Names of participants merged away stay stored, so ↶ can bring them back.
+      const names = {...namesBase, ...Object.fromEntries([...$('speaker-names').querySelectorAll('input')].map(input => [input.dataset.speaker, input.value.trim()]))};
       await json('/api/speech-names', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({folder, speaker_names: names})});
       $('speaker-names-status').textContent = 'Имена сохранены.';
       delete rendered['speech-feed']; poll();
