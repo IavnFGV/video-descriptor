@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from video_descriptor import jobs, speech, speech_npu
+from video_descriptor import jobs, live, speech, speech_npu
 from video_descriptor.platform_support import environment_python, lock_file
 from video_descriptor.subtitles import subrip
 
@@ -105,6 +105,74 @@ def test_native_stop_checks_instance_and_refuses_active_queue(tmp_path, developm
         finally:
             server.shutdown()
             thread.join()
+
+
+def test_taskbar_snapshots_use_only_current_measured_stage(tmp_path):
+    folder = tmp_path
+    job = {'id': 'job', 'status': 'running', 'started': 100}
+    speech_path = folder / 'speech.json'
+    state = {'job_id': 'job', 'status': 'running', 'stage': 'transcription', 'processed': 13.75, 'duration': 70.5}
+    jobs.write_json(speech_path, {**state, 'job_id': 'previous'})
+    assert live.desktop_job_progress(job, folder) is None
+    jobs.write_json(speech_path, state)
+    assert live.desktop_job_progress(job, folder) == {'completed': 13.75, 'total': 70.5}
+    jobs.write_json(speech_path, {**state, 'stage': 'parallel', 'processed': 70.5})
+    assert live.desktop_job_progress(job, folder) is None
+    jobs.write_json(speech_path, {**state, 'diarization_progress': {'completed': 2, 'total': 7}})
+    assert live.desktop_job_progress({**job, 'task': 'diarize'}, folder) == {'completed': 2, 'total': 7}
+    progress = {'phase': 'translation', 'completed': 1, 'total': 9, 'updated': 99}
+    jobs.write_json(folder / 'progress.json', progress)
+    assert live.desktop_job_progress({**job, 'task': 'translate'}, folder) is None
+    jobs.write_json(folder / 'progress.json', {**progress, 'updated': 101})
+    assert live.desktop_job_progress({**job, 'task': 'translate'}, folder) == {'completed': 1, 'total': 9}
+    jobs.write_json(folder / 'translation-errors.json', [{'block': 1}])
+    assert live.desktop_job_progress({**job, 'task': 'translate'}, folder) == {'completed': 0, 'total': 9}
+    assert live.desktop_job_progress({**job, 'status': 'queued'}, folder) is None
+
+
+def test_taskbar_api_and_notification_preference_are_guarded(tmp_path, monkeypatch):
+    module = native()
+    monkeypatch.setattr(module, 'HERE', tmp_path)
+    event_path = tmp_path / 'events.jsonl'
+    monkeypatch.setenv('VIDEO_DESCRIPTOR_EVENTS', str(event_path))
+    for suffix, fields in enumerate([
+        {'status': 'queued', 'created': 9},
+        {'status': 'error', 'finished': 12},
+        {'status': 'done', 'finished': 11},  # Can finish without an active poll.
+        {'status': 'error', 'finished': 12, 'cancelled': True},
+        {'status': 'done', 'finished': 9},
+    ]):
+        identity = f'{suffix:032x}'
+        path = tmp_path / 'output/jobs' / identity / 'job.json'
+        path.parent.mkdir(parents=True)
+        jobs.write_json(path, {'id': identity, 'video': 'source', 'title': 'Лекция',
+                               'error': 'private details', 'construction': {'prompt': 'private'}, **fields})
+    with ThreadingHTTPServer(('127.0.0.1', 0), module.make_handler({'workspace': str(tmp_path)}, 'instance')) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = f'http://127.0.0.1:{server.server_port}'
+        headers = {'X-App-Instance': 'instance'}
+        try:
+            taskbar = base + '/api/jobs?view=taskbar&since=10000'
+            assert requests.get(taskbar, timeout=3).status_code == 403
+            data = requests.get(taskbar, headers=headers, timeout=3).json()
+            assert {job['id'] for job in data} == {f'{i:032x}' for i in range(3)}
+            assert all(set(j) == {'id', 'status', 'folder', 'title', 'finished'} and j['title'] == 'Лекция'
+                       for j in data if j['status'] != 'queued')
+            assert requests.get(base + '/health', timeout=3).json()['notify_completion'] is True
+            settings = base + '/api/native/notification-settings'
+            assert requests.post(settings, json={'notify_completion': False}, timeout=3).status_code == 403
+            assert requests.post(settings, json={'notify_completion': 0}, headers=headers, timeout=3).status_code == 400
+            assert requests.post(settings, json={'notify_completion': False}, headers=headers, timeout=3).json() == {'notify_completion': False}
+            assert requests.get(base + '/health', timeout=3).json()['notify_completion'] is False
+        finally:
+            server.shutdown()
+            thread.join()
+    log = event_path.read_text(encoding='utf-8')
+    assert 'private' not in log and 'Лекция' not in log
+    events = [json.loads(line) for line in log.splitlines()]
+    assert any(e['action'] == 'notification_settings_changed' and e['status'] == 'done' for e in events)
+    assert any(e['action'] == 'operation_finished' and e.get('route') == '/api/native/notification-settings' for e in events)
 
 
 def test_srt_preserves_timing_and_joins_translation_cues():

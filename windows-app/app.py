@@ -301,6 +301,10 @@ def make_handler(value, instance, updates=None):
         setup.bootstrap()
     from video_descriptor.serve import RangeRequestHandler
     created_reports = set()  # Report archives this instance may resend or reveal.
+    notifications_file = HERE / 'runtime' / 'notification-settings.json'
+
+    def notifications_enabled():
+        return read_json(notifications_file, {}).get('notify_completion') is not False
 
     class Handler(RangeRequestHandler):
         def parse_request(self):
@@ -338,7 +342,18 @@ def make_handler(value, instance, updates=None):
                 return self.json_response(200, {'app': APP, 'version': version, 'build': BUILD,
                                                'instance': instance, 'workspace': value['workspace'],
                                                'installation': installation_id(), 'desktop_protocol': 1,
-                                               'report_send': report_hub_settings() is not None, **development})
+                                                'report_send': report_hub_settings() is not None,
+                                                'notify_completion': notifications_enabled(), **development})
+            query = parse_qs(urlsplit(self.path).query) if path == '/api/jobs' else {}
+            if query.get('view') == ['taskbar']:
+                if self.headers.get('X-App-Instance') != instance:
+                    return self.json_response(403, {'error': 'Откройте приложение заново'})
+                from video_descriptor.live import desktop_jobs
+                try:
+                    since = int(query.get('since', [''])[0]) / 1000
+                    return self.json_response(200, desktop_jobs(Path(value['workspace']), since))
+                except (ValueError, OSError, OverflowError):
+                    return self.json_response(400, {'error': 'Не удалось получить ход обработки'})
             if path == '/api/doctor':
                 result = doctor(value)
                 if manager is not None:
@@ -401,6 +416,8 @@ def make_handler(value, instance, updates=None):
             return super().do_GET()
 
         def do_POST(self):
+            if urlsplit(self.path).path == '/api/native/notification-settings':
+                return self.save_notification_settings()
             # Update requests never take device/job locks or wait for GitHub.
             if urlsplit(self.path).path == '/api/updates/check':
                 if (self.headers.get('X-App-Instance') != instance
@@ -420,6 +437,29 @@ def make_handler(value, instance, updates=None):
                 with manager._lock:
                     return self.handle_post()
             return self.handle_post()
+
+        def save_notification_settings(self):
+            if self.headers.get('X-App-Instance') != instance:
+                self.close_connection = True
+                return self.json_response(403, {'error': 'Откройте приложение заново'})
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+                if (not 0 < length <= 128 or self.headers.get('Transfer-Encoding')
+                        or self.headers.get_content_type() != 'application/json'):
+                    raise ValueError()
+                enabled = json.loads(self.rfile.read(length)).get('notify_completion')
+                if type(enabled) is not bool:
+                    raise ValueError()
+            except (ValueError, AttributeError):
+                self.close_connection = True
+                return self.json_response(400, {'error': 'Выберите, нужны ли уведомления'})
+            try:
+                notifications_file.parent.mkdir(parents=True, exist_ok=True)
+                write_json(notifications_file, {'notify_completion': enabled})
+            except OSError:
+                return self.json_response(500, {'error': 'Не удалось сохранить настройку'})
+            record('notification_settings_changed', stage='desktop', status='done')
+            return self.json_response(200, {'notify_completion': enabled})
 
         def upload_failed(self):
             """Record an upload the browser aborted: reason, percent and size only, no file name."""

@@ -1,13 +1,14 @@
 """Read bounded live snapshots from the existing pipeline artifacts."""
 
 import json
+import math
 import os
 import re
 from pathlib import Path
 from urllib.parse import quote
 
 from .action_history import describe
-from .jobs import read_json, video_url
+from .jobs import jobs_dir, read_json, video_url
 from .library import lecture_info
 from .platform_support import windows_processes
 from .speech_recovery import pending_unresolved
@@ -109,6 +110,88 @@ def processing_details(phase, state, speech_result, payload=None, recognition_se
         parameters.append({"name": "Рассуждения", "value": payload["think"]})
         details["supports_thinking"] = True
     return details
+
+
+def desktop_job_progress(job, folder):
+    """Project only measured stage counters, never transcript or request text."""
+    started = job.get('started')
+    if job['status'] != 'running' or type(started) not in (int, float):
+        return None
+    task = job.get('task')
+    if task == 'diarize' or not (task in {'translate', 'notes'} or job.get('mode') == 'notes'):
+        speech = _current_job_json(folder / 'speech.json', started, {})
+        if speech.get('job_id') == job['id'] and speech.get('status') == 'running':
+            if task == 'diarize':
+                state = speech.get('diarization_progress') or {}
+                return _desktop_counts(state.get('completed'), state.get('total'))
+            if speech.get('stage') in {'transcription', 'parallel'}:
+                counts = _desktop_counts(speech.get('processed'), speech.get('duration'))
+                if speech['stage'] != 'parallel' or counts and counts['completed'] < counts['total']:
+                    return counts
+            return None
+    state = read_json(folder / 'progress.json', {})
+    updated = state.get('updated')
+    if (task == 'diarize' or type(updated) not in (int, float) or updated < started
+            or state.get('phase') not in {'notes', 'consolidation', 'translation'}):
+        return None
+    counts = _desktop_counts(state.get('completed'), state.get('total'))
+    if counts and state['phase'] == 'translation':
+        failures = _current_job_json(folder / 'translation-errors.json', started, [])
+        failed = {item['block'] for item in failures if type(item.get('block')) is int
+                  and 0 < item['block'] <= counts['completed']}
+        counts['completed'] -= len(failed)
+    return counts
+
+
+def _current_job_json(path, started, fallback):
+    try:
+        return read_json(path, fallback) if path.stat().st_mtime >= started else fallback
+    except OSError:
+        return fallback
+
+
+def _desktop_counts(completed, total):
+    if (type(completed) in (int, float) and type(total) in (int, float)
+            and math.isfinite(completed) and math.isfinite(total) and 0 <= completed <= total and total > 0):
+        return {'completed': completed, 'total': total}
+    return None
+
+
+def desktop_jobs(root, since):
+    """Active and newly finished jobs for the Windows shell (not the library payload)."""
+    titles = None
+    jobs = []
+    for path in jobs_dir(root).glob('*/job.json'):
+        job = read_json(path, {})
+        status = job.get('status')
+        identity = job.get('id', '')
+        if not isinstance(identity, str) or not re.fullmatch(r'[0-9a-f]{32}', identity):
+            continue
+        finished = job.get('finished')
+        active = status in {'queued', 'running'}
+        if not active and (status not in {'done', 'error'} or job.get('cancelled')
+                           or type(finished) not in (int, float) or not math.isfinite(finished) or finished < since):
+            continue
+        name = job.get('folder')
+        folder = None
+        if isinstance(name, str) and name not in {'', '.', '..'} and Path(name).name == name:
+            output = root / 'output'
+            candidate = (output / name).resolve()
+            if candidate.parent == output.resolve():
+                folder = candidate
+        item = {'id': identity, 'status': status, 'folder': name if folder else None}
+        if active:
+            item['progress'] = desktop_job_progress(job, folder) if folder else None
+            created = job.get('created')
+            item['created'] = created if type(created) in (int, float) else 0
+        else:
+            if titles is None:
+                titles = read_json(root / 'output' / 'lecture-titles.json', {})
+            item['finished'] = finished
+            item['title'] = (titles.get(job.get('video')) or job.get('title') or job.get('filename')
+                             or 'Запись')
+        jobs.append(item)
+    return jobs
 
 
 def snapshot(root, folder):

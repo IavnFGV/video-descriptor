@@ -94,6 +94,30 @@ concatenates them with surface sources into the three bundles. No API or
 preference-store change is involved.
 See [design evidence and acceptance limits](../design-system/DESKTOP-REDESIGN.md).
 
+## Ход обработки на панели задач и уведомления Windows
+
+`DesktopHost.cs` получает `ITaskbarList3` при `TaskbarButtonCreated`. Наблюдатель
+`output/jobs/**/job.json` будит чтение `GET /api/jobs?view=taskbar&since=<Unix ms>`;
+после начального снимка маршрут опрашивается в существующем цикле 2,5 с только при
+активных заданиях или изменении очереди, включая короткие задания между опросами.
+`X-App-Instance` обязателен. Снимок содержит только ID, папку, состояние, время и
+название для исходов или счётчики для активных заданий. `live.py` берёт данные
+из `speech.json` / `progress.json`: обработанное аудио, счётчики этапа разделения
+по участникам, конспекта или перевода. Данные прежней попытки не используются;
+если нет счётчиков текущего этапа, показывается неопределённое состояние.
+
+Хост выбирает запущенную запись перед ожидающей, предпочитая открытую запись
+в каждой группе. Прогресс не суммируется. Новые исходы различаются по ID и времени
+окончания; отмена и старые ошибки исключены. `NotifyIcon` показывает по одному
+уведомлению, не смешивая цели щелчков. При активном окне новые уведомления не
+показываются. Хост передаёт только ID в `desktopOpenRecording` на проверенном
+origin: переход через `mayLeave` сохраняет защиту редактора и правки реплики.
+
+Флаг `notify_completion` возвращается в `/health` (по умолчанию `true`).
+`POST /api/native/notification-settings` принимает один булев флаг и требует
+`X-App-Instance`; запись в `windows-app/runtime/notification-settings.json` атомарна
+и проходит общий HTTP-аудит и `action_history.record`. Настройка не меняет очередь.
+
 ## Уведомления об обновлениях (12.11.2026)
 
 `windows-app/updates.py` проверяет только фиксированный HTTPS GitHub Releases API

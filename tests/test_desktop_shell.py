@@ -123,6 +123,7 @@ def test_compiled_host_is_one_unified_window(tmp_path):
         library = SDK / name
         if library.is_file():
             shutil.copyfile(library, build / name)
-    result = subprocess.run([str(harness), str(ROOT / 'windows-app')], check=False, capture_output=True, text=True, timeout=180)
+    result = subprocess.run([str(harness), str(ROOT / 'windows-app'), str(tmp_path / 'workspace')],
+                            check=False, capture_output=True, text=True, timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
     assert 'desktop shell harness passed' in result.stdout

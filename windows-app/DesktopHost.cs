@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -62,6 +64,191 @@ namespace VideoDescriptor {
         readonly bool smoke;
         readonly int uiTestPort;
         bool smokeRunning;
+        FileSystemWatcher jobWatcher;
+        int jobsChanged;
+        bool jobsActive, notifyCompletion;
+        readonly long jobsSince = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
+        DesktopJob[] activeJobs = new DesktopJob[0];
+        readonly Dictionary<string, double> outcomes = new Dictionary<string, double>();
+        readonly Queue<DesktopJob> notifications = new Queue<DesktopJob>();
+        DesktopJob balloon;
+        DesktopJob lastFailure;
+        ITaskbarList3 taskbar;
+        static readonly int taskbarReady = RegisterWindowMessage("TaskbarButtonCreated");
+
+        public sealed class DesktopJob {
+            public string id { get; set; }
+            public string status { get; set; }
+            public string folder { get; set; }
+            public string title { get; set; }
+            public double created { get; set; }
+            public double finished { get; set; }
+            public StageProgress progress { get; set; }
+        }
+
+        public sealed class StageProgress {
+            public double completed { get; set; }
+            public double total { get; set; }
+        }
+
+        public enum TaskbarState { None = 0, Indeterminate = 1, Normal = 2, Error = 4 }
+
+        public static DesktopJob SelectTaskbarJob(IEnumerable<DesktopJob> active, string job, string folder) {
+            // A selected running recording wins. A queued recording must not hide a running one.
+            return active.OrderBy(j => j.status != "running")
+                .ThenBy(j => !(j.id == job || (!String.IsNullOrEmpty(folder) && j.folder == folder)))
+                .ThenBy(j => j.created).ThenBy(j => j.id, StringComparer.Ordinal).FirstOrDefault();
+        }
+
+        public static TaskbarState ProgressState(DesktopJob job) {
+            if (job == null || job.status == "done") return TaskbarState.None;
+            if (job.status == "error") return TaskbarState.Error;
+            var p = job.progress;
+            return job.status == "running" && p != null && p.total > 0 && !Double.IsInfinity(p.total) &&
+                p.completed >= 0 && p.completed <= p.total ? TaskbarState.Normal : TaskbarState.Indeterminate;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern int RegisterWindowMessage(string name);
+        [DllImport("user32.dll")]
+        static extern IntPtr GetForegroundWindow();
+
+        [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+        class ShellTaskbar { }
+
+        [ComImport, Guid("EA1AFB91-9E28-4B86-90E9-9E9F8A5EEA84"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface ITaskbarList3 {
+            // Keep the ITaskbarList and ITaskbarList2 slots before the progress methods.
+            void HrInit();
+            void AddTab(IntPtr window);
+            void DeleteTab(IntPtr window);
+            void ActivateTab(IntPtr window);
+            void SetActiveAlt(IntPtr window);
+            void MarkFullscreenWindow(IntPtr window, [MarshalAs(UnmanagedType.Bool)] bool fullscreen);
+            void SetProgressValue(IntPtr window, ulong completed, ulong total);
+            void SetProgressState(IntPtr window, TaskbarState state);
+        }
+
+        protected override void WndProc(ref Message message) {
+            base.WndProc(ref message);
+            if (message.Msg != taskbarReady || taskbarReady == 0) return;
+            ReleaseTaskbar();
+            try {
+                taskbar = (ITaskbarList3)new ShellTaskbar();
+                taskbar.HrInit();
+                UpdateTaskbar();
+            } catch (COMException) { ReleaseTaskbar(); }
+            catch (InvalidCastException) { ReleaseTaskbar(); }
+        }
+
+        void ReleaseTaskbar() {
+            if (taskbar == null) return;
+            Marshal.ReleaseComObject(taskbar);
+            taskbar = null;
+        }
+
+        static string QueryValue(Uri uri, string key) {
+            if (uri == null) return null;
+            string prefix = key + "=";
+            foreach (string field in uri.Query.TrimStart('?').Split('&'))
+                if (field.StartsWith(prefix, StringComparison.Ordinal))
+                    return Uri.UnescapeDataString(field.Substring(prefix.Length).Replace('+', ' '));
+            return null;
+        }
+
+        void UpdateTaskbar() {
+            if (taskbar == null || !IsHandleCreated) return;
+            Uri source = initialized ? web.Source : null;
+            var job = showingError ? null : SelectTaskbarJob(activeJobs, QueryValue(source, "job"),
+                                                              QueryValue(source, "folder")) ?? lastFailure;
+            TaskbarState state = ProgressState(job);
+            try {
+                taskbar.SetProgressState(Handle, state);
+                if (state == TaskbarState.Normal) {
+                    // SetProgressValue takes integers. Normalize only the stage's measured ratio.
+                    const ulong units = 1000000;
+                    taskbar.SetProgressValue(Handle, (ulong)(job.progress.completed / job.progress.total * units), units);
+                } else if (state == TaskbarState.Error) {
+                    taskbar.SetProgressValue(Handle, 1, 1); // Solid red is an error signal, not a percent.
+                }
+            } catch (COMException) { ReleaseTaskbar(); }
+        }
+
+        void WatchJobs() {
+            if (jobWatcher != null) jobWatcher.Dispose();
+            jobWatcher = new FileSystemWatcher(Path.Combine((string)session["workspace"], "output", "jobs"), "job.json");
+            jobWatcher.IncludeSubdirectories = true;
+            jobWatcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite;
+            FileSystemEventHandler changed = delegate { Interlocked.Exchange(ref jobsChanged, 1); };
+            jobWatcher.Changed += changed;
+            jobWatcher.Created += changed;
+            jobWatcher.Deleted += changed;
+            jobWatcher.Renamed += delegate { Interlocked.Exchange(ref jobsChanged, 1); };
+            jobWatcher.Error += delegate { Interlocked.Exchange(ref jobsChanged, 1); };
+            jobWatcher.EnableRaisingEvents = true;
+            Interlocked.Exchange(ref jobsChanged, 1);
+        }
+
+        bool InForeground() { return IsHandleCreated && GetForegroundWindow() == Handle; }
+
+        async Task PollJobs(Dictionary<string, object> expected) {
+            if (jobWatcher == null || (Interlocked.Exchange(ref jobsChanged, 0) == 0 && !jobsActive)) return;
+            try {
+                string path = "/api/jobs?view=taskbar&since=" + jobsSince.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                using (var request = new HttpRequestMessage(HttpMethod.Get, (string)expected["url"] + path)) {
+                    request.Headers.Add("X-App-Instance", (string)expected["instance"]);
+                    using (var response = await http.SendAsync(request)) {
+                        if (IsDisposed || busy || !Object.ReferenceEquals(expected, session)) return;
+                        response.EnsureSuccessStatusCode();
+                        var jobs = json.Deserialize<DesktopJob[]>(await response.Content.ReadAsStringAsync());
+                        activeJobs = jobs.Where(j => j.status == "queued" || j.status == "running").ToArray();
+                        jobsActive = activeJobs.Length > 0;
+                        if (jobsActive) lastFailure = null;
+                        foreach (var job in jobs.Where(j => j.status == "done" || j.status == "error")
+                                                .OrderBy(j => j.finished)) {
+                            double seen;
+                            if (outcomes.TryGetValue(job.id, out seen) && seen >= job.finished) continue;
+                            outcomes[job.id] = job.finished;
+                            if (!jobsActive) lastFailure = job.status == "error" ? job : null;
+                            if (!smoke && notifyCompletion && !InForeground()) notifications.Enqueue(job);
+                        }
+                        UpdateTaskbar();
+                    }
+                }
+            } catch (HttpRequestException) {
+                Interlocked.Exchange(ref jobsChanged, 1);
+            } catch (TaskCanceledException) {
+                Interlocked.Exchange(ref jobsChanged, 1);
+            } catch (InvalidOperationException) {
+                Interlocked.Exchange(ref jobsChanged, 1);
+            } catch (ArgumentException) {
+                Interlocked.Exchange(ref jobsChanged, 1);
+            }
+        }
+
+        void ShowNextNotification() {
+            if (!notifyCompletion || InForeground()) notifications.Clear();
+            if (balloon != null || notifications.Count == 0) return;
+            balloon = notifications.Dequeue();
+            bool failed = balloon.status == "error";
+            tray.ShowBalloonTip(8000, failed ? "Не удалось обработать запись" : "Обработка завершена",
+                                String.IsNullOrWhiteSpace(balloon.title) ? "Запись" : balloon.title,
+                                failed ? ToolTipIcon.Error : ToolTipIcon.Info);
+        }
+
+        async Task OpenNotifiedRecording() {
+            var job = balloon;
+            balloon = null;
+            Restore();
+            if (job == null || session == null || !initialized || showingError) return;
+            string origin = (string)session["url"];
+            try {
+                if (!Allowed(web.CoreWebView2.Source, origin)) return;
+                // Do not call Navigate: the shared shell must check report and quick-reply edits first.
+                await web.CoreWebView2.ExecuteScriptAsync("if (location.origin === " + json.Serialize(origin) +
+                    ") window.desktopOpenRecording?.(" + json.Serialize(job.id) + ");");
+            } catch (InvalidOperationException) { } catch (COMException) { }
+        }
 
         const string SetupSmokeCheck = @"(() => {
             const missing = ['setup-wizard','download-consent','probe-model','gemini-form','setup-finish']
@@ -123,6 +310,8 @@ namespace VideoDescriptor {
             menu.Items.Add("Открыть", null, delegate { Restore(); });
             menu.Items.Add("Завершить приложение", null, async delegate { await Quit(); });
             tray.ContextMenuStrip = menu; tray.DoubleClick += delegate { Restore(); };
+            tray.BalloonTipClosed += delegate { balloon = null; };
+            tray.BalloonTipClicked += async delegate { await OpenNotifiedRecording(); };
             FormClosing += delegate(object sender, FormClosingEventArgs e) {
                 if (!quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
             };
@@ -133,12 +322,18 @@ namespace VideoDescriptor {
                 if (busy || monitoring || session == null) return;
                 monitoring = true;
                 var checkedSession = session;
-                try { await Health(); }
-                catch (Exception ex) {
-                    if (!busy && Object.ReferenceEquals(session, checkedSession))
-                        ShowError("Связь с Video Descriptor прервалась. Нажмите «Попробовать снова».\n" + ex.Message);
-                }
-                finally { monitoring = false; }
+                try {
+                    try { await Health(); }
+                    catch (Exception ex) {
+                        if (!busy && !IsDisposed && Object.ReferenceEquals(session, checkedSession))
+                            ShowError("Связь с Video Descriptor прервалась. Нажмите «Попробовать снова».\n" + ex.Message);
+                        return;
+                    }
+                    if (!busy && !IsDisposed && !showingError && Object.ReferenceEquals(session, checkedSession)) {
+                        await PollJobs(checkedSession);
+                        if (!busy && !IsDisposed && !showingError) ShowNextNotification();
+                    }
+                } finally { monitoring = false; }
             };
             timer.Start();
         }
@@ -164,6 +359,7 @@ namespace VideoDescriptor {
             fallback.Visible = true; status.Visible = true;
             showingError = true; spinner.Visible = false; retry.Visible = true;
             retry.Enabled = true;
+            UpdateTaskbar();
         }
         public static bool Allowed(string address, string origin) {
             Uri target, expected;
@@ -181,6 +377,9 @@ namespace VideoDescriptor {
                     throw new Exception("На порту другой экземпляр приложения.");
             if ((string)info["app"] != "video-descriptor-windows" || Convert.ToInt32(info["desktop_protocol"]) != 1)
                 throw new Exception("На этом порту отвечает другое приложение.");
+            object enabled;
+            if (Object.ReferenceEquals(session, expected))
+                notifyCompletion = !info.TryGetValue("notify_completion", out enabled) || !Object.Equals(enabled, false);
         }
         async Task Connect() {
             if (busy) return;
@@ -205,6 +404,7 @@ namespace VideoDescriptor {
                 });
                 session = json.Deserialize<Dictionary<string, object>>(output);
                 await Health();
+                WatchJobs();
                 if (!initialized) {
                     string fixedRuntime = Path.Combine(directory, "webview2-runtime");
                     if (!File.Exists(Path.Combine(fixedRuntime, "msedgewebview2.exe"))) fixedRuntime = null;
@@ -219,6 +419,7 @@ namespace VideoDescriptor {
                     core.Settings.AreDevToolsEnabled = false;
                     core.Settings.AreBrowserAcceleratorKeysEnabled = false;
                     core.Settings.AreDefaultContextMenusEnabled = false;
+                    core.SourceChanged += delegate { UpdateTaskbar(); };
                     core.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs e) { e.State = CoreWebView2PermissionState.Deny; };
                     core.ProcessFailed += delegate { ShowError("Окно приложения перестало отвечать. Закройте Video Descriptor через значок в трее и откройте снова — начатая обработка продолжится."); };
                     core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e) { e.Cancel = !Allowed(e.Uri, (string)session["url"]); };
@@ -312,7 +513,11 @@ namespace VideoDescriptor {
             } finally { busy = false; }
         }
         protected override void Dispose(bool disposing) {
-            if (disposing) { timer.Dispose(); tray.Dispose(); http.Dispose(); web.Dispose(); }
+            if (disposing) {
+                if (jobWatcher != null) jobWatcher.Dispose();
+                ReleaseTaskbar();
+                timer.Dispose(); tray.Dispose(); http.Dispose(); web.Dispose();
+            }
             base.Dispose(disposing);
         }
         public static void Verify() {

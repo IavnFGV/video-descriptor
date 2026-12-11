@@ -96,6 +96,7 @@ def describe(event):
     labels['gemini_run_control'] = 'Настройки текущего запуска Gemini'
     labels['update_check'] = 'Проверка обновлений'
     labels['update_cache'] = 'Кэш обновлений'
+    labels['notification_settings_changed'] = 'Настройка уведомлений сохранена'
     labels['support_report'] = 'Отчёт о проблеме'
     labels['backend_request_failed'] = 'Внутренняя ошибка обработки запроса'
     labels['speech_progress_save_failed'] = 'Индикатор прогресса временно недоступен'

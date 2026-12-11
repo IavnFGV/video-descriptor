@@ -284,6 +284,10 @@
 <button id="storage-cleanup" type="button" class="vd-button vd-button--danger" hidden>Очистить старую папку после переноса</button>
 </details>
 <details class="card ai-section" id="setup-extra"><summary>Дополнительно</summary>
+<h2>Уведомления Windows</h2>
+<label class="check-label"><input id="notify-completion" type="checkbox" class="vd-check" checked disabled aria-describedby="notify-completion-help"> Уведомлять о завершении</label>
+<p id="notify-completion-help" class="footnote">Когда вы работаете в другом окне или скрыли приложение, Windows сообщит о завершении обработки или ошибке.</p>
+<p id="notify-completion-status" role="status" class="vd-error" hidden></p>
 <h2>Состояние компонентов</h2>
 <p class="footnote">Распознавание запускается само при старте приложения. Остальные компоненты проверяются автоматически перед первой обработкой; проверить заранее можно кнопкой в строке.</p>
 <div id="component-summary"></div>

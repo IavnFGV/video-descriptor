@@ -3,6 +3,7 @@
 // The window is exercised with a deliberately missing Python runtime, so the
 // native recovery path is verified without a backend, WebView2 content or models.
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
@@ -44,13 +45,54 @@ namespace VideoDescriptor {
             while (DateTime.UtcNow < until) { Application.DoEvents(); Thread.Sleep(20); }
         }
 
+        static void CheckTaskbar() {
+            var running = new DesktopHost.DesktopJob { id = "a", status = "running", created = 2 };
+            var selected = new DesktopHost.DesktopJob { id = "b", status = "running", folder = "recording", created = 3 };
+            var queued = new DesktopHost.DesktopJob { id = "c", status = "queued", created = 1 };
+            var jobs = new [] { queued, selected, running };
+            Require(DesktopHost.SelectTaskbarJob(jobs, null, null) == running, "Oldest running job wins");
+            Require(DesktopHost.SelectTaskbarJob(jobs, "b", null) == selected, "Selected job wins");
+            Require(DesktopHost.SelectTaskbarJob(jobs, null, "recording") == selected, "Selected folder wins");
+            Require(DesktopHost.SelectTaskbarJob(jobs, "c", null) == running, "Queue cannot hide real progress");
+            Require(DesktopHost.ProgressState(null) == DesktopHost.TaskbarState.None, "Empty means no progress");
+            Require(DesktopHost.ProgressState(queued) == DesktopHost.TaskbarState.Indeterminate, "Queued has no measured progress");
+            Require(DesktopHost.ProgressState(running) == DesktopHost.TaskbarState.Indeterminate, "Unknown total");
+            running.progress = new DesktopHost.StageProgress { completed = 15.25, total = 90 };
+            Require(DesktopHost.ProgressState(running) == DesktopHost.TaskbarState.Normal, "Measured ratio");
+            running.progress.completed = 91;
+            Require(DesktopHost.ProgressState(running) == DesktopHost.TaskbarState.Indeterminate, "Impossible ratio");
+            running.status = "error";
+            Require(DesktopHost.ProgressState(running) == DesktopHost.TaskbarState.Error, "Failure is red");
+            running.status = "done";
+            Require(DesktopHost.ProgressState(running) == DesktopHost.TaskbarState.None, "Done clears progress");
+        }
+
+        static void CheckJobWatcher(DesktopHost form, string workspace) {
+            var jobs = Directory.CreateDirectory(Path.Combine(workspace, "output", "jobs", "test"));
+            var fields = BindingFlags.NonPublic | BindingFlags.Instance;
+            var session = typeof(DesktopHost).GetField("session", fields);
+            var changed = typeof(DesktopHost).GetField("jobsChanged", fields);
+            session.SetValue(form, new Dictionary<string, object> { { "workspace", workspace } });
+            typeof(DesktopHost).GetMethod("WatchJobs", fields).Invoke(form, null);
+            session.SetValue(form, null);
+            Require((int)changed.GetValue(form) == 1, "Initial job snapshot must be requested");
+            changed.SetValue(form, 0);
+            string stage = Path.Combine(jobs.FullName, ".temporary");
+            File.WriteAllText(stage, "{}");
+            File.Move(stage, Path.Combine(jobs.FullName, "job.json"));
+            for (int attempt = 0; attempt < 40 && (int)changed.GetValue(form) == 0; attempt++) Thread.Sleep(50);
+            Require((int)changed.GetValue(form) == 1, "An atomic job publication must wake idle polling");
+        }
+
         [STAThread]
         static int Main(string[] args) {
             try {
                 string directory = args[0];
                 DesktopHost.Verify(); // loopback navigation policy is unchanged
+                CheckTaskbar();
                 using (var form = new DesktopHost(Path.Combine(directory, "missing-python-runtime.exe"),
                                                   directory, false, 0)) {
+                    CheckJobWatcher(form, args[1]);
                     WebView2 web = Find<WebView2>(form, delegate { return true; });
                     Require(web != null, "WebView2 is missing");
                     Require(web.Dock == DockStyle.Fill, "WebView2 is not docked to the client area");
