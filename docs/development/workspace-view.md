@@ -55,6 +55,11 @@ Reset writes only this key. The «Анимации» switch in the same menu has
 the root; reset leaves it unchanged (see the motion contract in
 [CONTRACTS](../../design-system/CONTRACTS.md)). The old player position key is no longer read; the
 existing expand-player button delegates to this same layout owner.
+The same script owns page View Transitions on full pages (`pageswap`/`pagereveal`):
+it skips them without motion and names the clicked record thumbnail and the recording
+video `vd-media` only while navigating; the session key `video-descriptor:ui:morph`
+carries the thumbnail rectangle to the next page and is removed there. See
+«Переходы между страницами» in [CONTRACTS](../../design-system/CONTRACTS.md).
 
 CSS Grid places video left/transcript right on wide windows, or video above speech
 when stacked or at <=1000 px. Either primary panel alone fills the width; with both

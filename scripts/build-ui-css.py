@@ -11,10 +11,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TOKENS = 'design-system/tokens.css'
 FOUNDATION = 'design-system/foundation.css'
+# Page transitions: full shell pages only; reports and the embedded editor (editor.css) never opt in.
+TRANSITIONS = 'design-system/transitions.css'
 SHARED = ['design-system/components.css', 'design-system/surfaces.css', 'design-system/notes-print.css']
 BUNDLES = {
-    'windows-app/ui/app.css': ['design-system/components.css', 'windows-app/ui/layout.css', 'design-system/desktop.css'],
-    'video_descriptor/assets/create.css': SHARED + ['design-system/workspace.css', 'design-system/desktop.css'],
+    'windows-app/ui/app.css': ['design-system/components.css', 'windows-app/ui/layout.css', 'design-system/desktop.css', TRANSITIONS],
+    'video_descriptor/assets/create.css': SHARED + ['design-system/workspace.css', 'design-system/desktop.css', TRANSITIONS],
     'video_descriptor/assets/editor.css': SHARED + ['design-system/editor.css', 'design-system/desktop.css'],
 }
 SOURCES = BUNDLES['windows-app/ui/app.css']

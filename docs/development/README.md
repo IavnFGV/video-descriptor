@@ -121,7 +121,9 @@ The shared UI is plain project CSS with no framework and no compiler.
 `design-system/foundation.css` is the shared component set (buttons, fields,
 tabs, segmented control, menu, status, disclosure). Surface sources
 (`components.css`, `surfaces.css`, `workspace.css`, `editor.css`, `desktop.css`,
-`windows-app/ui/layout.css`) use only `var(--vd-*)`. Run
+`transitions.css`, `windows-app/ui/layout.css`) use only `var(--vd-*)`.
+`transitions.css` (page View Transitions) goes only into `app.css` and `create.css`,
+so reports and the embedded editor never opt in. Run
 `python scripts/build-ui-css.py` to concatenate the three production bundles;
 never edit generated CSS. `--check` verifies that bundles match the sources.
 

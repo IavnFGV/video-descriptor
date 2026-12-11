@@ -91,7 +91,10 @@ rendered original utterances to the clipboard, with no backend/API persistence.
 UI has no CSS framework or compiler: `design-system/tokens.css` holds every value,
 `design-system/foundation.css` the shared components, and `scripts/build-ui-css.py`
 concatenates them with surface sources into the three bundles. No API or
-preference-store change is involved.
+preference-store change is involved. `design-system/transitions.css` adds
+cross-document View Transitions between full shell pages to `app.css` and
+`create.css` only; WebView2 runs them, and `workspace-view.js` skips them when motion
+is off (see `design-system/CONTRACTS.md`, «Переходы между страницами»).
 See [design evidence and acceptance limits](../design-system/DESKTOP-REDESIGN.md).
 
 ## Ход обработки на панели задач и уведомления Windows

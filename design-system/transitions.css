@@ -1,0 +1,19 @@
+/* Page transitions between full shell pages (View Transitions API in Chromium/WebView2): the library, a recording,
+   settings, a project and help pages. Only app.css and create.css carry this file, so reports, offline exports and
+   the embedded editor never opt in. No motion: the OS setting removes the opt-in below, the in-app «Анимации» switch
+   makes workspace-view.js skip the transition, and the zero duration tokens end any that remains at once. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+::view-transition-group(*){animation-duration:var(--vd-duration-medium);animation-timing-function:var(--vd-ease-standard)}
+/* Content: the old page leaves quickly, the new one fades in and rises by the motion offset. */
+::view-transition-old(root){animation:vd-leave var(--vd-duration-fast) var(--vd-ease-exit) both}
+::view-transition-new(root){animation:vd-enter var(--vd-duration-medium) var(--vd-ease-enter) both}
+@keyframes vd-leave{to{opacity:0}}
+/* The shared top bar stays still. The new page builds it after its first frame, so until then the old bar stays
+   in place; once both exist the live new bar is shown at once. */
+.desktop-header{view-transition-name:vd-header}
+::view-transition-group(vd-header),::view-transition-old(vd-header),::view-transition-new(vd-header){animation:none}
+::view-transition-old(vd-header):not(:only-child){opacity:0}
+/* Library ↔ recording: the clicked record's thumbnail and the recording's video share vd-media (named by script). */
+::view-transition-group(vd-media){animation-duration:var(--vd-duration-slow)}

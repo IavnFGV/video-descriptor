@@ -487,6 +487,9 @@ html[data-workspace-tab=details] .recording-workspace.has-recording #recording-d
 html[data-workspace-tab=details] .recording-workspace.has-recording #stage-notes{display:none!important}
 html[data-workspace-tab=processing] .recording-workspace.has-recording #recording-processing-tab{display:block}
 html[data-workspace-tab=processing] .recording-workspace.has-recording #stage-notes{display:none!important}
+/* A tab's panel rises in when it appears (display none → shown restarts the animation); selection, focus and URL
+   change at once, as before. Switching between «Конспект» and «Статья» keeps the same panel and stays still. */
+.recording-workspace.has-recording :is(#stage-speech,#stage-notes,#recording-details,#recording-processing-tab){animation:vd-enter var(--vd-duration-medium) var(--vd-ease-enter)}
 html:is([data-workspace-layout=stacked],[data-view-video=false]):not([data-workspace-tab=all]) .recording-workspace.has-recording .stage-content{grid-column:1;grid-row:2}
 html[data-view-video=false]:not([data-workspace-tab=all]) .recording-workspace.has-recording .stage-content{grid-row:1}
 html[data-workspace-layout=stacked][data-workspace-tab=all] .recording-workspace.has-recording #shared-player{grid-row:2}
@@ -563,6 +566,8 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .recording-workspace .utterance::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,var(--vd-accent-tint) 60%,transparent);opacity:0;pointer-events:none;transition:opacity var(--vd-duration-slow) var(--vd-ease-standard)}
 .recording-workspace .utterance.active::before{opacity:1}
 .recording-workspace .utterance.reply-new{animation:vd-enter var(--vd-duration-medium) var(--vd-ease-enter)}
+/* High contrast drops the tinted wash: the active reply keeps a Highlight bar at its start edge instead. */
+@media(forced-colors:active){.recording-workspace .utterance.active::before{forced-color-adjust:none;inset:0 auto 0 0;width:var(--vd-space-1);background:Highlight}}
 .recording-workspace .reply-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--vd-space-1);min-width:0;margin:0;font-size:var(--vd-label)}
 .recording-workspace .utterance>p,.recording-workspace .unresolved-interval>p{grid-column:2;margin:0;padding:2px 0}
 .recording-workspace .utterance>:not(.reply-heading){grid-column:2}
@@ -843,6 +848,27 @@ html:not([data-workspace-tab=all]) .vd-desktop.recording-workspace.has-recording
 /* The player needs no «Видео» caption: the controls sit on one quiet line above it (the name stays for screen readers). */
 .vd-desktop.recording-workspace .player-toolbar>strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .vd-desktop.recording-workspace.has-recording .player-toolbar{justify-content:flex-end}
+
+/* Source: design-system/transitions.css */
+/* Page transitions between full shell pages (View Transitions API in Chromium/WebView2): the library, a recording,
+   settings, a project and help pages. Only app.css and create.css carry this file, so reports, offline exports and
+   the embedded editor never opt in. No motion: the OS setting removes the opt-in below, the in-app «Анимации» switch
+   makes workspace-view.js skip the transition, and the zero duration tokens end any that remains at once. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+::view-transition-group(*){animation-duration:var(--vd-duration-medium);animation-timing-function:var(--vd-ease-standard)}
+/* Content: the old page leaves quickly, the new one fades in and rises by the motion offset. */
+::view-transition-old(root){animation:vd-leave var(--vd-duration-fast) var(--vd-ease-exit) both}
+::view-transition-new(root){animation:vd-enter var(--vd-duration-medium) var(--vd-ease-enter) both}
+@keyframes vd-leave{to{opacity:0}}
+/* The shared top bar stays still. The new page builds it after its first frame, so until then the old bar stays
+   in place; once both exist the live new bar is shown at once. */
+.desktop-header{view-transition-name:vd-header}
+::view-transition-group(vd-header),::view-transition-old(vd-header),::view-transition-new(vd-header){animation:none}
+::view-transition-old(vd-header):not(:only-child){opacity:0}
+/* Library ↔ recording: the clicked record's thumbnail and the recording's video share vd-media (named by script). */
+::view-transition-group(vd-media){animation-duration:var(--vd-duration-slow)}
 
 /* Source: design-system/foundation.css */
 /* Shared component set. Bundled last, so role classes win over surface defaults of equal weight.

@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / 'design-system'
-SOURCES = [DESIGN / name for name in ['components.css', 'desktop.css', 'editor.css', 'foundation.css', 'surfaces.css', 'workspace.css']]
+SOURCES = [DESIGN / name for name in ['components.css', 'desktop.css', 'editor.css', 'foundation.css', 'surfaces.css', 'transitions.css', 'workspace.css']]
 SOURCES.append(ROOT / 'windows-app/ui/layout.css')
 TOKENS = (DESIGN / 'tokens.css').read_text(encoding='utf-8')
 FOUNDATION = (DESIGN / 'foundation.css').read_text(encoding='utf-8')
