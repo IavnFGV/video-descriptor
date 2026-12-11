@@ -236,7 +236,9 @@ def run(args, report):
     report['checks'].append('query parameters, AI round trip and unsaved title recovery')
     select_workspace_tab(cdp, 'transcript')
     for selector, extension in [('#download-srt', '.srt'), ('#download-subtitles', '.vtt'), ('#download-transcript', '.txt')]:
-        # Returning from AI settings reloads the workspace asynchronously.
+        # Returning from AI settings reloads the workspace asynchronously. Downloads live in the
+        # "Экспорт" menu, so open it the way a user does before choosing a format.
+        wait_for(lambda: cdp.evaluate('(() => {const m=document.querySelector(".export-menu");if(m)m.open=true;return !!m;})()'))
         wait_for(lambda selector=selector: cdp.evaluate(
             f'(() => {{const e=document.querySelector({json.dumps(selector)});return !!e?.getClientRects().length&&!!e.href&&!e.hidden;}})()'))
         cdp.click(selector)
