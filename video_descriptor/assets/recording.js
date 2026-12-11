@@ -346,6 +346,7 @@
   try{if(localStorage.getItem('vd-recording-link')==='false')link.checked=false;}catch(_error){}
   resume.onclick=()=>{paused=false;resume.hidden=true;currentTimeKey='';sync(true);};
   function scrollInside(container,node){const a=container.getBoundingClientRect(),b=node.getBoundingClientRect();container.scrollTop+=b.top-a.top-24;}
+  let searchAnchor=null;
   function replyAt(time){return snapshot?snapshot.speech.findIndex((row,i)=>row.start<=time&&(row.end>=time||row.end<0&&(snapshot.speech[i+1]?.start??Infinity)>time)):-1;}
   // Between replies the playhead belongs to the reply that started last.
   function replyIndexAt(time){
@@ -356,7 +357,9 @@
   function sync(force=false){
     if(!snapshot)return;
     const time=player.currentTime;
-    const index=replyAt(time);
+    const anchorIndex=searchAnchor?.folder===snapshot.folder&&Math.abs(searchAnchor.time-time)<0.001
+      ?snapshot.speech.findIndex(row=>row.id===searchAnchor.reply&&row.start===searchAnchor.time):-1;
+    const index=anchorIndex>=0?anchorIndex:replyAt(time);
     const frame=$('report-editor'),doc=frame.contentDocument;
     let target=null;
     if(doc){for(const heading of doc.querySelectorAll('#personal-preview [data-note-time]')){if(Number(heading.dataset.noteTime)<=time&&(!target||Number(heading.dataset.noteTime)>=Number(target.dataset.noteTime)))target=heading;}}
@@ -370,10 +373,11 @@
     const row=$('speech-feed').querySelector('[data-speech-index="'+index+'"]');if(row)scrollInside($('speech-feed'),row);
     if(target){const fold=target.closest('details');if(fold)fold.open=true;const preview=doc.getElementById('personal-preview');if(preview)scrollInside(preview,target);}
   }
-  function seek(time){
+  function seek(time, afterSeek){
     if(!Number.isFinite(time)||time<0)return;
     $('follow').checked=false;paused=false;resume.hidden=true;currentTimeKey='';
-    const move=()=>{player.currentTime=Math.min(time,Number.isFinite(player.duration)?player.duration:time);sync(true);};
+    const source=player.getAttribute('src');
+    const move=()=>{if(player.getAttribute('src')!==source)return;player.currentTime=Math.min(time,Number.isFinite(player.duration)?player.duration:time);sync(true);afterSeek?.();};
     if(!player.readyState){player.addEventListener('loadedmetadata',move,{once:true});player.preload='auto';player.load();}else move();
   }
   player.addEventListener('timeupdate',()=>sync());
@@ -531,6 +535,7 @@
       if(value.active_job){$('recording-stop').hidden=!window.recordingUI.native;notice.textContent='Новый вариант '+(value.active_job.result_kind==='article'?'статьи':({notes:'конспекта',translate:'перевода',diarize:'с участниками'}[value.active_job.task]||'расшифровки'))+(value.active_job.status==='queued'?' в очереди.':' обрабатывается.')+' Готовые варианты доступны в списках.';}
       if(value.video_url&&player.getAttribute('src')!==value.video_url)player.src=value.video_url;
       $('shared-player').hidden=false;
+      jumpToSearchResult();
     }catch(error){notice.textContent=error.message;}finally{loading=false;if(requested){requested=false;library();}}
   }
   // Project membership: a link to the project, neighbouring parts and «Добавить в проект…».
@@ -590,6 +595,25 @@
   };
   for(const kind of ['notes','article'])$('open-recording-'+kind).onclick=()=>$(kind==='notes'?'recording-notes':'recording-article').onchange();
   document.addEventListener('recording-report-deleted',()=>{selectedReports[activeReportKind]=null;libraryKey='';library();});
+  const initialRoute=new URLSearchParams(location.search);
+  const routeTime=initialRoute.get('t'), routeReply=initialRoute.get('reply');
+  let pendingJump=Boolean(routeTime?.trim())&&Number.isFinite(Number(routeTime))&&Number(routeTime)>=0;
+  function jumpToSearchResult(){
+    if(!pendingJump||!snapshot?.has_ready_transcript||snapshot.folder!==initialRoute.get('folder')||!player.getAttribute('src'))return;
+    pendingJump=false;
+    const folder=snapshot.folder;
+    const index=snapshot.speech.findIndex(row=>row.id===routeReply);
+    const time=index<0?Number(routeTime):snapshot.speech[index].start;
+    if(index>=0)searchAnchor={folder,reply:routeReply,time};
+    const scroll=()=>{
+      if(snapshot?.folder!==folder||index<0)return;
+      const feed=$('speech-feed'),row=feed.querySelector('[data-speech-index="'+index+'"]');
+      if(row)scrollInside(feed,row);
+    };
+    $('transcript-disclosure').open=true;
+    seek(time,scroll);
+    requestAnimationFrame(scroll);
+  }
   document.addEventListener('recording-snapshot',event=>{
     const changed=snapshot?.folder!==event.detail.snapshot.folder;snapshot=event.detail.snapshot;job=event.detail.job;paintTimeline();
     if(speechSettings.parentElement!==workspace)workspace.append(speechSettings);
@@ -614,7 +638,7 @@
     requestState.hidden=!statusText;
     if(requestStatus.textContent!==statusText)requestStatus.textContent=statusText;
     paintGemini();
-    renderDiarizationProgress();paint();sync();
+    renderDiarizationProgress();paint();sync();jumpToSearchResult();
   });
   document.addEventListener('recording-selection',()=>{epoch++;snapshot=null;requestState.hidden=true;paintGemini();currentTimeKey='';jobError.hidden=true;openLog.hidden=true;processingEmpty.hidden=false;retryJob.hidden=true;repairNotes.hidden=true;renderDiarizationProgress();library();});
   async function postprocess(task,extra={}){
