@@ -236,6 +236,14 @@ Known Folder Desktop (fallback — `~/Desktop`, затем home) и выделя
 `action=edit` с revision, API и хранилище не менялись. Контракт — в
 [CONTRACTS](../design-system/CONTRACTS.md).
 
+11.12.2026: управление воспроизведением при вычитке — общий asset `playback.js`
+на странице `/create` (shared web и нативное окно). Сочетания с Ctrl, кнопка скорости
+с сохранением в `localStorage` и откат после паузы работают только в браузерной части;
+API, хранилище и WinForms host не менялись (browser accelerator keys WebView2 уже
+выключены). Нативное окно открывает записи в `/create`; прежний список реплик
+`windows-app/ui/app.js` эти сочетания не подключает.
+Контракт — в [CONTRACTS](../design-system/CONTRACTS.md).
+
 22.10.2026, 0.8.12: единая расшифровка повторно использует общий speech-edit.js для
 быстрого Ctrl-редактора и inline управления голосами. Live API возвращает revision
 и допустимые speaker_options из существующего editable_result; новое хранилище или

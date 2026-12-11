@@ -24,6 +24,8 @@
   document.addEventListener('wheel',()=>parent.recordingUI?.pauseLink(),{passive:true});
   document.addEventListener('touchmove',()=>parent.recordingUI?.pauseLink(),{passive:true});
   document.addEventListener('keydown',event=>{if(['PageDown','PageUp','ArrowDown','ArrowUp','Home','End',' '].includes(event.key)&&!event.target.closest('textarea,input,.CodeMirror'))parent.recordingUI?.pauseLink();});
+  // Playback shortcuts reach the shared player while writing notes; the workspace owns their meaning.
+  window.addEventListener('keydown', event => parent.playbackControls?.handle(event), true);
   // Preview headings are rebuilt after Markdown edits; handle their buttons by delegation.
   document.addEventListener('click', event => {
     const button = event.target.closest?.('button[data-time]');

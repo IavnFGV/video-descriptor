@@ -405,6 +405,39 @@ Ctrl+Enter сохраняет без перехода, Tab/Shift+Tab и ↑ в �
 порядок видимых `[data-quick-reply]` в документе; участки без таймкодов пропускаются.
 Поведение адаптировано из Vibe (MIT), см. `video_descriptor/assets/README.md`.
 
+11.12.2026: управление воспроизведением при вычитке (`playback.js`, подключается только
+в `/create` после `recording.js`; статический allowlist `serve.py` дополнен этим файлом).
+Модуль управляет только общим `#process-video` и не владеет записью, расшифровкой или
+редакторами. Сочетания обрабатываются в `keydown` фазы захвата на `window` по
+`event.code` (раскладка не важна: в русской запятая и точка — Б и Ю), только с Ctrl без
+Alt/Meta (AltGr не перехватывается), не во время IME-композиции и только при открытой
+записи с источником видео: Ctrl+Space — пауза/продолжить, Ctrl+Comma/Ctrl+Period — −/+5 с,
+Ctrl+Shift+Space — реплика в фокусе (в т. ч. открытое поле правки) или реплика под
+позицией воспроизведения с её настоящего `start`, Ctrl+Shift+Comma/Period — медленнее/
+быстрее. Сработавшее сочетание получает `preventDefault` и `stopPropagation`, поэтому
+пробел не вставляется в поле и не нажимает кнопку; при открытом модальном dialog
+сочетание поглощается без действия. Enter/Tab/стрелки/Escape правки на месте, Ctrl+Z,
+Ctrl+S, клавиши шкалы участников, вкладок и меню не затрагиваются. Встроенный редактор
+конспекта передаёт `keydown` в `parent.playbackControls.handle` из `report-embed.js`;
+у EasyMDE/CodeMirror и Chromium эти сочетания не заняты, в WebView2 browser accelerator
+keys и так выключены. Сочетания не меняют «Следовать обработке» иначе, чем щелчок по
+видео (`#follow` снимается), и не трогают следование текста за видео: открытое поле
+правки остаётся на месте. `recordingUI` дополнен `replyIndexAt(time)` (между репликами —
+последняя начавшаяся) и `replyStart(index)`; новых API и записей на диск нет.
+Скорость: `#playback-rate` (`vd-button--quiet vd-button--compact`, текст «N×», `aria-label` «Скорость N×»),
+первая в `.player-actions`; щелчок перебирает 0.75/1/1.25/1.5/1.75/2. Значение
+хранится в `localStorage` `video-descriptor:ui:playback` = `{version:1,rate}`
+(0.25–4, иначе 1), применяется к `playbackRate` и `defaultPlaybackRate` (переживает
+смену источника), `preservesPitch=true`; смена скорости в меню самого плеера тоже
+сохраняется. Откат: после события `pause` (не `ended`) следующее `play` в той же точке
+(±0,25 с) переносит позицию на 1,5 с назад, не ниже 0; `seeking` в другую точку или
+`emptied` отменяют откат. «Справка → Сочетания клавиш» (`desktop-shortcuts-open`)
+открывает native `#desktop-shortcuts-dialog` (`aria-labelledby`, showModal, список
+`.vd-shortcuts`, единственная кнопка «Закрыть» получает фокус без прокрутки, Escape
+закрывает, фокус возвращается на «Справку»). Меню «Справка» показывается во всех
+окружениях с шапкой; прямая кнопка «Справка» shared web удалена. File-отчёты не
+подключают `playback.js`, а шапка file-отчёта скрыта.
+
 22.10.2026: единая расшифровка использует существующий enableQuickReplyEdit,
 createSpeakerName/createSpeakerSelect. Live snapshot добавляет speech_edit_revision
 и speaker_options из editable_result; UI отправляет реальные index/revision без
