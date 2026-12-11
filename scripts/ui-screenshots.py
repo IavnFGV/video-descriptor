@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+from contextlib import suppress
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -65,11 +66,15 @@ def build_workspace(root):
     def recording(name, kind, video):
         folder = root / 'output' / name
         folder.mkdir(parents=True)
+        if name in {'original-b', 'original-1'}:
+            transcript = [{**rows[0], 'text': 'Для запуска подготовим отдельный график и сверим сроки.'}, *rows[1:]]
+        else:
+            transcript = rows
         write_json(folder / 'manifest.json', {'video': str(video), 'processed_duration': 1968})
         write_json(folder / 'speech.json', {'folder': name, 'status': 'done', 'engine': 'whisper-local',
-                                            'segments': rows, 'speaker_names': {'speaker_1': 'Анна', 'speaker_2': 'Олег'},
+                                            'segments': transcript, 'speaker_names': {'speaker_1': 'Анна', 'speaker_2': 'Олег'},
                                             'unresolved': []})
-        write_json(folder / 'transcript.json', rows)
+        write_json(folder / 'transcript.json', transcript)
         write_json(folder / 'translations.json', {})
         write_json(folder / 'frames.json', [])
         if kind:
@@ -168,6 +173,7 @@ def main():
         child = subprocess.Popen([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
                                   f'--user-data-dir={root / "edge"}', f'--remote-debugging-port={debug}', 'about:blank'],
                                  creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        c = None
         try:
             tabs = wait_for(lambda: json.loads(read_http(f'http://127.0.0.1:{debug}/json/list')), timeout=30)
             c = CDP(next(t for t in tabs if t.get('type') == 'page')['webSocketDebuggerUrl'])
@@ -187,6 +193,11 @@ def main():
                     c.call('Page.navigate', url=base + path)
                     time.sleep(2.5)
                     shot(c, args.output, f'{name}-{width}', report, width)
+                    if name in {'records', 'catalogue'}:
+                        c.evaluate('''(()=>{const q=document.querySelector('#records-search');q.value='график';
+                            q.dispatchEvent(new Event('input'))})()''')
+                        wait_for(lambda: c.evaluate("document.querySelector('#transcript-search-results mark')?.textContent === 'график'"))
+                        shot(c, args.output, f'{name}-search-{width}', report, width, 'Найдено в тексте')
                     count = c.evaluate(f'document.querySelectorAll({json.dumps(tab_selector)}).length') if tab_selector else 0
                     for index in range(count or 0):
                         label = c.evaluate(f'''(()=>{{const t=document.querySelectorAll({json.dumps(tab_selector)})[{index}];
@@ -201,8 +212,7 @@ def main():
                         time.sleep(0.5)
                         shot(c, args.output, f'{name}-find-{width}', report, width, 'Найти и заменить')
         finally:
-            child.kill()
-            child.wait(10)
+            stop_edge(child, c)
             server.shutdown()
     (args.output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
     problems = {name: value for name, value in report.items() if value['overflow'] or value['errors']}
@@ -211,6 +221,21 @@ def main():
 
 def metrics(c, width, height):
     c.call('Emulation.setDeviceMetricsOverride', width=width, height=height, deviceScaleFactor=1, mobile=False)
+
+
+def stop_edge(child, c):
+    if c:
+        with suppress(OSError, RuntimeError):
+            c.call('Browser.close')
+        c.sock.close()
+    else:
+        child.kill()
+    try:
+        child.wait(5)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        with suppress(subprocess.TimeoutExpired):
+            child.wait(10)
 
 
 def shot(c, output, name, report, width, label=''):

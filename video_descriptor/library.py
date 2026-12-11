@@ -14,10 +14,10 @@ LOCK = threading.Lock()
 
 def lecture_info(folder):
     root = folder if (folder / "manifest.json").is_file() else folder.parent
-    manifest = json.loads((root / "manifest.json").read_text())
+    manifest = json.loads((root / "manifest.json").read_text(encoding='utf-8'))
     video = manifest["video"]
     metadata = root.parent / "lecture-titles.json"
-    titles = json.loads(metadata.read_text()) if metadata.exists() else {}
+    titles = json.loads(metadata.read_text(encoding='utf-8')) if metadata.exists() else {}
     title = titles.get(video, "")
     filename = Path(video).name
     return {"title": title, "filename": filename,
@@ -54,7 +54,7 @@ def save_title(folder, title):
 
 def _manifest_duration(folder):
     try:
-        value = json.loads((folder / "manifest.json").read_text()).get("processed_duration")
+        value = json.loads((folder / "manifest.json").read_text(encoding='utf-8')).get("processed_duration")
     except (ValueError, OSError, AttributeError):
         return ""
     return _seconds(value)
@@ -76,7 +76,9 @@ def library_page(output):
             if not manifest.is_file():
                 continue
             try:
-                data = json.loads(manifest.read_text())
+                data = json.loads(manifest.read_text(encoding='utf-8'))
+                if not isinstance(data, dict) or not isinstance(data.get('video'), str):
+                    continue
                 full = data.get("start", 0) == 0 and data.get("duration") is None
                 score = (full, (folder / "report.html").is_file(), manifest.stat().st_mtime_ns)
                 previous = lectures.get(data["video"])
@@ -93,7 +95,8 @@ def library_page(output):
         word = ("часть" if count % 10 == 1 and count % 100 != 11 else
                 "части" if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14 else "частей")
         meta = [_seconds(project["duration"]), "Проект", f"{count} {word}"]
-        cards.append(f'<article class="record-row"><a class="record-row-link" href="/project?id={quote(project["id"])}">'
+        search = ' '.join([project['title'], *(part['name'] for part in project['parts'])])
+        cards.append(f'<article class="record-row"><a class="record-row-link" href="/project?id={quote(project["id"])}" data-search="{html.escape(search)}">'
                      f'{html.escape(project["title"])}</a><span class="job-meta">{html.escape(" · ".join(filter(None, meta)))}</span></article>')
     for score, folder in sorted(lectures.values(), key=lambda item: item[1].name):
         if source_key(output.parent, json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["video"]) in members:
@@ -120,12 +123,19 @@ def library_page(output):
             '<title>Записи · Video Descriptor</title>'
             '<link rel="stylesheet" href="/studio-assets/create.css">'
             '<script src="/studio-assets/workspace-view.js"></script>'
-            '<script src="/studio-assets/desktop-shell.js"></script>'
+             '<script src="/studio-assets/desktop-shell.js"></script>'
+             '<script defer src="/studio-assets/library-search.js"></script>'
             '<a class="vd-skip" href="#records">К записям</a>'
             '<nav class="vd-global-nav" aria-label="Основная навигация">'
             '<a href="/output/" aria-current="page">Записи</a>'
             '<a href="/#settings">Настройки AI</a><a href="/#diagnostics">Диагностика</a></nav>'
             '<main id="records" tabindex="-1"><div class="library-heading"><h1>Записи</h1>'
-            '<a class="vd-button vd-button--primary" data-desktop-command="new" data-desktop-navigation href="/create">Новая запись</a></div>'
-            + ('<div class="record-list">' + "".join(cards) + '</div>' if cards
-               else '<p class="empty">Здесь появятся добавленные записи.</p>') + '</main></html>')
+             '<a class="vd-button vd-button--primary" data-desktop-command="new" data-desktop-navigation href="/create">Новая запись</a></div>'
+             '<label class="vd-field library-search"><span class="visually-hidden">Поиск по записям</span>'
+             '<input id="records-search" class="vd-input" type="search" placeholder="Поиск по записям" maxlength="200" autocomplete="off"></label>'
+             + ('<div class="record-list" id="catalogue-records">' + "".join(cards) + '</div>' if cards
+                else '<p class="empty">Здесь появятся добавленные записи.</p>')
+             + '<p id="catalogue-no-match" class="empty" hidden>Нет записей с таким названием.</p>'
+             '<section class="library-search" id="transcript-search-results" hidden aria-labelledby="transcript-search-heading">'
+             '<h2 id="transcript-search-heading">Найдено в тексте</h2><p class="hint" role="status"></p>'
+             '<div class="record-list" hidden></div></section></main></html>')

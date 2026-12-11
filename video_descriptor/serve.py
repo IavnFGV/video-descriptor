@@ -47,6 +47,12 @@ def list_jobs(root):
 class RangeRequestHandler(SimpleHTTPRequestHandler):
     byte_range = None
 
+    def log_request(self, code='-', size='-'):
+        if getattr(self, 'path', '').partition('?')[0] == '/api/search':
+            self.log_message('"%s /api/search %s" %s %s', self.command, self.request_version, code, size)
+        else:
+            super().log_request(code, size)
+
     def parse_request(self):
         accepted = super().parse_request()
         if accepted and self.command in {'POST', 'PUT', 'PATCH', 'DELETE'}:
@@ -121,7 +127,7 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
             return
         if path in ("/create", "/project") or path.startswith("/studio-assets/"):
             name = {"/create": "create.html", "/project": "project.html"}.get(path) or path.removeprefix("/studio-assets/")
-            if name not in ("create.html", "project.html", "project.js", "create.js", "create.css", "studio.js", "studio-drafts.js", "report-embed.js", "editor.js", "editor.css", "speech-edit.js", 'construction.js', 'recording.js', 'playback.js', 'find-replace.js', 'workspace-view.js', 'desktop-shell.js'):
+            if name not in ("create.html", "project.html", "project.js", "create.js", "create.css", "studio.js", "studio-drafts.js", "report-embed.js", "editor.js", "editor.css", "speech-edit.js", 'construction.js', 'recording.js', 'playback.js', 'find-replace.js', 'library-search.js', 'workspace-view.js', 'desktop-shell.js'):
                 return self.send_error(404)
             body = files("video_descriptor").joinpath("assets", name).read_bytes()
             self.send_response(200)
@@ -187,6 +193,9 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                                                            job=params.get('job', [''])[0]))
                 if path == "/api/jobs":
                     return self.json_response(200, list_jobs(root))
+                if path == '/api/search':
+                    from .search import transcript_search
+                    return self.json_response(200, transcript_search(root, params.get('q', [''])[0]))
                 if path == "/api/projects":
                     from .projects import state as project_state
                     return self.json_response(200, project_state(root))
