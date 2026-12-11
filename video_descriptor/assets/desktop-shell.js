@@ -57,8 +57,10 @@
     }
     // Retain legacy IDs for their existing handlers, but no second navigation surface.
     if($('sidebar-toggle'))$('sidebar-toggle').hidden=true;
-    // Brand mark on the left: a decorative waveform glyph plus the product name; the version lives in the caption and «О программе».
-    const mark=document.createElement('span');mark.className='desktop-brand';mark.setAttribute('aria-hidden','true');
+    // Brand mark on the left opens the record library, like a home link; the version lives in the caption and «О программе».
+    // Without a library route (a saved file report) it stays a plain, non-interactive mark.
+    const mark=document.createElement('button');mark.type='button';mark.className='desktop-brand';mark.title='Записи';mark.setAttribute('aria-label','Записи');
+    mark.dataset.desktopCommand='records';mark.dataset.desktopNavigation='';
     mark.innerHTML='<svg viewBox="0 0 20 20" width="20" height="20"><rect width="20" height="20" rx="5"/><path d="M5 10v0M8 7v6M11 5v10M14 8v4" stroke-width="2" stroke-linecap="round"/></svg>';
     if(!header.querySelector('.desktop-brand'))header.prepend(mark);
     const bar=document.createElement('nav');bar.className='desktop-menu-bar';bar.setAttribute('aria-label','Команды приложения');header.append(bar);
@@ -226,7 +228,9 @@
       if(helpFocused&&!document.activeElement.checkVisibility())(helpAction.hidden?help.details.querySelector('summary'):helpAction).focus();
       caption.textContent=value.health?.version?'v'+value.health.version:'';caption.title=versionLabel(value.health)||'Video Descriptor';
       for(const a of document.querySelectorAll('[data-desktop-command]')){
-        const href=route(a.dataset.desktopCommand);a.hidden=!href;if(href){if(a.tagName==='A')a.href=href;else a.dataset.href=href;}
+        const href=route(a.dataset.desktopCommand);
+        if(a===mark){a.disabled=!href;a.tabIndex=href?0:-1;if(href)a.dataset.href=href;continue;}
+        a.hidden=!href;if(href){if(a.tagName==='A')a.href=href;else a.dataset.href=href;}
       }
       tools.details.hidden=![...tools.body.querySelectorAll('[data-desktop-command]')].some(a=>!a.hidden);
       if(value.kind==='windows'){
@@ -294,7 +298,7 @@
       navigating=true;
       try{
         if(environment.kind==='pending')await readEnvironment();
-        if(a.hidden||!await mayLeave(a))return;
+        if(a.hidden||a.disabled||!await mayLeave(a))return;
         // Global destinations are canonical and never inherit the previous job.
         feedback.textContent='';window.dispatchEvent(new CustomEvent('desktop-navigation',{detail:{command:a.dataset.desktopCommand}}));
         closeMenus();location.assign(a.dataset.href||a.href);

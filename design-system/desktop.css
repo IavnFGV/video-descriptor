@@ -4,7 +4,9 @@
 .desktop-header .sidebar-toggle svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6}
 .desktop-header>p{display:none}
 .desktop-app-caption{margin-left:auto;color:var(--vd-muted);font-size:var(--vd-caption);white-space:nowrap;font-variant-numeric:tabular-nums}
-.desktop-brand{display:inline-flex;flex:none;margin-right:var(--vd-space-2)}
+.desktop-brand{display:inline-flex;flex:none;margin:0 var(--vd-space-2) 0 calc(-1 * var(--vd-space-1));padding:var(--vd-space-1);border:0;border-radius:var(--vd-radius-control);background:transparent;cursor:pointer}
+.desktop-brand:hover:not(:disabled){background:var(--vd-subtle)}.desktop-brand:disabled{cursor:default}
+.desktop-brand:focus-visible{outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
 .desktop-brand rect{fill:var(--vd-accent)}
 .desktop-brand path{fill:none;stroke:var(--vd-inverse)}
 /* Menu titles sit on the content grid: the first title's text aligns with the page edge. */
