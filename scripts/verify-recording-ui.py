@@ -802,10 +802,13 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         assert evaluate('location.search.includes("notes-b")')
         assert 'Сохраните' in c.visible_text('#recording-status')
         evaluate('document.querySelector("#report-editor").contentWindow.notesEditorDirty=()=>false')
+        # The return button shows only while the recording plays.
+        evaluate("Object.defineProperty(originalPlayer,'paused',{configurable:true,get:()=>false})")
         evaluate('recordingUI.pauseLink();originalPlayer.currentTime=600')
         assert not evaluate('document.querySelector("#resume-playback-link").hidden')
         c.click('#resume-playback-link')
         assert evaluate('document.querySelector("#resume-playback-link").hidden')
+        evaluate("delete originalPlayer.paused")
         c.click('#playback-link')
         assert not evaluate('recordingUI.linked()')
         c.fill('#recording-notes','__new__')
