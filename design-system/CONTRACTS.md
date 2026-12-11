@@ -386,12 +386,31 @@ edit/split (без переименования реестра голосов), 
 переносится между документами/перезапусками. В полях ввода Ctrl+Z остаётся локальным;
 на расшифровке вне ввода отменяет сохранённую правку с revision guard.
 
+11.12.2026: текст реплики правится на месте (`enableQuickReplyEdit(text,original,index,onSave,play)`).
+Щелчок заменяет текст авторастущим textarea с кареткой в точке щелчка
+(`caretRangeFromPoint`/`caretPositionFromPoint`), выделение мышью переносится.
+Enter сохраняет и открывает следующую реплику, Shift+Enter — перенос строки,
+Ctrl+Enter сохраняет без перехода, Tab/Shift+Tab и ↑ в начале/↓ в конце сохраняют и
+переходят к соседней, Escape отменяет, уход фокуса сохраняет. Пустой или неизменённый
+текст не отправляется. Сохранение — прежний POST `/api/speech-edit` `action=edit`
+с `edit_revision`, speaker и translation реплики через общий `post()` (история
+↶/↷, проверка revision, HTTP audit). Ошибка оставляет поле, текст и «Сохранить/Отмена»;
+повторный уход фокуса сохранение не повторяет. Уход фокуса при переключении окна или открытии
+вопроса о несохранённом не сохраняет. `mayLeaveQuickReply` дожидается начатого
+сохранения, затем спрашивает о несохранённом тексте. Ctrl/Alt+щелчок вызывает `play`
+(переход к началу реплики и воспроизведение) без правки. Фокус на тексте + Enter
+открывает правку с клавиатуры. Ctrl+наведение удалено. Правка на месте подключается
+только там, где раньше была быстрая правка: `/create` при `speech_edit_revision`,
+нативный список при готовом задании; standalone отчёты её не подключают. Порядок соседей —
+порядок видимых `[data-quick-reply]` в документе; участки без таймкодов пропускаются.
+Поведение адаптировано из Vibe (MIT), см. `video_descriptor/assets/README.md`.
+
 22.10.2026: единая расшифровка использует существующий enableQuickReplyEdit,
 createSpeakerName/createSpeakerSelect. Live snapshot добавляет speech_edit_revision
 и speaker_options из editable_result; UI отправляет реальные index/revision без
 пересчёта версии. Polling не заменяет DOM при speechReplyEditing. Выбор версии/конспекта
 использует mayLeaveQuickReply; Ctrl+Enter сохраняет, Escape отменяет, конфликты оставляют
-введённый текст. Голос, времена и перевод сохраняют прежний API-контракт.
+введённый текст (клавиши правки заменены 11.12.2026, см. выше). Голос, времена и перевод сохраняют прежний API-контракт.
 
 21.10.2026: добавлена единая страница записи в отдельной ветке.
 Native выбор job ведёт непосредственно на /create?job=; старые URL сохраняются.
@@ -471,7 +490,7 @@ Checkbox меню «Вид» возвращает совместимый реж�
 | Навигация studio.js | query `job`, `folder`, `stage`, `report`; tabs source/speech/notes; `window.studioUI` | aria tabs и keyboard, dirty guard report iframe, reportVariant/resetReport/refreshReport |
 | Источник create.js | GET `/api/speech-inventory`, `/api/runs`; POST `/api/speech-run` существующий video или POST `/api/upload` File | альтернативный источник data и версионность; media options; параметры зависят от текущего speech/construction выбора |
 | Результат | GET `/api/job?id=`, `/api/progress?job|folder`, `/api/request`; construction-ready/started | selected snapshot, previous_report_url во время нового notes, video sync/follow, translation blocks |
-| Правка speech-edit.js | POST `/api/speech-edit` `{folder,revision,index,action,text,speaker,translation}` + `start,end` при edit; `at,right_text,right_speaker,right_translation` при split | optimistic concurrency; граница внутри интервала; переводы переносятся вручную; ошибки оставляют dialog открытым |
+| Правка speech-edit.js | POST `/api/speech-edit` `{folder,revision,index,action,text,speaker,translation}` + `start,end` при edit; `at,right_text,right_speaker,right_translation` при split | optimistic concurrency; граница внутри интервала; переводы переносятся вручную; ошибки оставляют dialog или поле правки на месте открытыми с введённым текстом |
 | Имена / повтор речи | POST `/api/speech-names` `{folder,speaker_names}`; `/api/speech-run` `{video,title,engine,mode:audio,speech_only:true}` | старые результаты сохраняются, speaker ids стабильны |
 | Перевод / подключения | GET/POST `/api/translation-settings`; GET `/api/gemini-models` | ключ не возвращается клиенту; `gemini_consent` — одна галочка для обоих тарифов; изменения следующих блоков не переписывают готовые |
 | Construction | GET/POST `/api/construction-settings`; GET `/api/construction-models?provider=`; POST `/api/construction-plan`, `/api/notes-run` `{folder,settings}` | input/material/provider/model/strategy/grouping/context_tokens/output_tokens/chunk_seconds/max_chunk_seconds/max_chunk_chars/prompt; numeric типы; plan version stale guard; construction-settings-snapshot |
@@ -510,7 +529,7 @@ Checkbox меню «Вид» возвращает совместимый реж�
 
 20.10.2026: обе части диалога правки позволяют добавить говорящего. Новые ID и имена остаются черновиком до сохранения; отмена учитывает dirty guard. Inline controls сгруппированы flex-контейнером без влияния на поток текста реплики.
 
-20.10.2026: Ctrl+наведение открывает локальную quick edit форму текста реплики. Существующий /api/speech-edit с edit_revision сохраняет текст без изменения speaker/timing/translation. Ctrl+Enter сохраняет, Escape/Отмена закрывает без изменений; ошибки сохраняют введённый текст, переход к другой записи учитывает dirty state.
+20.10.2026 (Ctrl+наведение заменено правкой по щелчку 11.12.2026): Ctrl+наведение открывает локальную quick edit форму текста реплики. Существующий /api/speech-edit с edit_revision сохраняет текст без изменения speaker/timing/translation. Ctrl+Enter сохраняет, Escape/Отмена закрывает без изменений; ошибки сохраняют введённый текст, переход к другой записи учитывает dirty state.
 
 20.10.2026: AI Component Manager adds GET/POST /api/components with existing X-App-Instance and Origin guards. POST component=whisper|ollama|diarization, action=install|check|pull|cancel|remove; install/pull/remove require confirmed=true. Existing setup endpoints/ids/handlers remain. HF links use POST /api/setup/external with fixed terms|tokens allowlist. Operations persist separately from job enums; bytes/total are real, cancellation retains verified cache. No credentials in GET responses. Standard Whisper download/probe controls now run the unified manager; custom WAV API remains.
 

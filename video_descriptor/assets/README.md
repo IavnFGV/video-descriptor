@@ -11,4 +11,10 @@ to external CDNs are not needed.
   - `https://raw.githubusercontent.com/cure53/DOMPurify/3.4.16/dist/purify.min.js`
   - License: `https://raw.githubusercontent.com/cure53/DOMPurify/3.4.16/LICENSE`
 
+- Vibe, MIT: https://github.com/thewh1teagle/vibe (commit `0a957b0`)
+  - `speech-edit.js` adapts the in-place reply editing from
+    `desktop/src/pages/main/components/segment-editor.tsx`: caret offset from the
+    click point or carried selection, and the Enter/Tab/arrow/Escape/blur flow.
+  - License: `vibe-LICENSE.txt`
+
 `editor.js` and `editor.css` are the project's own integration.
