@@ -5,7 +5,7 @@
   const historyFor=folder=>{if(!speechHistories.has(folder))speechHistories.set(folder,{undo:[],redo:[],revision:null,busy:false});return speechHistories.get(folder);};
   async function post(url,payload){
     let before=null;
-    if(url==='/api/speech-edit'&&['edit','split','resolve','replace'].includes(payload.action)){
+    if(url==='/api/speech-edit'&&['edit','split','resolve','replace'].includes(payload.action)||payload.action==='merge_speakers'){
       const response=await fetch('/api/speech?'+new URLSearchParams({folder:payload.folder}),{cache:'no-store'}),data=await response.json();
       if(!response.ok)throw Error(data.error||'Не удалось проверить версию расшифровки');before=data.result;
       if(before.edit_revision!==payload.revision)throw Error('Реплики изменились. Обновите страницу перед сохранением');
@@ -18,7 +18,7 @@
   async function speechHistoryStep(binding,redo=false){
     const state=historyFor(binding.folder),stack=redo?state.redo:state.undo,item=stack.at(-1);if(!item||state.busy||editing)return;
     state.busy=true;editing=true;updateHistoryButtons();binding.feedback.textContent='Сохраняем '+(redo?'повтор':'отмену')+'…';
-    try{const target=redo?item.after:item.before;const saved=await post('/api/speech-edit',{folder:binding.folder,revision:state.revision,action:'restore',segments:target.segments,translations:target.translations||{}});stack.pop();(redo?state.undo:state.redo).push(item);state.revision=saved.edit_revision;editing=false;binding.onSave(saved);binding.feedback.textContent=redo?'Действие повторено и сохранено.':'Действие отменено и сохранено.';}
+    try{const target=redo?item.after:item.before;const saved=await post('/api/speech-edit',{folder:binding.folder,revision:state.revision,action:'restore',segments:target.segments,translations:target.translations||{},hidden_speakers:target.hidden_speakers||[]});stack.pop();(redo?state.undo:state.redo).push(item);state.revision=saved.edit_revision;editing=false;binding.onSave(saved);binding.feedback.textContent=redo?'Действие повторено и сохранено.':'Действие отменено и сохранено.';}
     catch(error){binding.feedback.textContent=error.message+' Отмена не сохранена.';}finally{editing=false;state.busy=false;updateHistoryButtons();}
   }
   // Stable participant colour index 1..8 by sorted speaker id; 'unknown' has no colour.
@@ -201,6 +201,36 @@
         changes:items.map((item,i)=>({index:sources[i].index,text:item.text}))});
       editing=false;binding?.onSave(saved);return saved;
     }finally{editing=false;updateHistoryButtons();}
+  };
+  // Merge: every reply of `source` moves to the chosen participant in one /api/speech-edit write
+  // (one ↶/↷ step). Times, text, ids and translations are not touched. Resolves with the saved result or null.
+  let mergeDialog=null;
+  window.mergeSpeakers=async function(original,source,onSave){
+    if(mergeDialog||editing)return null;
+    if(!await window.mayLeaveQuickReply())return null;
+    const name=id=>original.speaker_names?.[id]||(id==='unknown'?'Участник не указан':id);
+    const targets=[...new Set([...(original.speaker_options||[]),...original.segments.map(row=>row.speaker),'unknown'])].filter(id=>id!==source);
+    const count=original.segments.filter(row=>row.speaker===source).length;
+    if(!targets.length||!count)return null;
+    return new Promise(resolve=>{
+      const opener=document.activeElement,dialog=document.createElement('dialog');mergeDialog=dialog;
+      dialog.className='vd-dialog';dialog.setAttribute('aria-labelledby','merge-speakers-heading');
+      dialog.innerHTML='<h2 id="merge-speakers-heading">Объединить участников</h2><p data-merge-text></p><label>Перенести реплики к участнику <select class="vd-select" data-merge-target></select></label><p class="vd-help">Время и текст реплик не меняются. Действие можно отменить кнопкой «Отменить».</p><p class="vd-help" role="status" data-merge-status></p><div class="vd-actions"><button type="button" class="vd-button" data-merge-cancel>Отмена</button><button type="button" class="vd-button vd-button--secondary" data-merge-confirm>Объединить</button></div>';
+      dialog.querySelector('[data-merge-text]').textContent='Все реплики участника «'+name(source)+'» ('+count+') перейдут к выбранному участнику, а «'+name(source)+'» исчезнет из списка.';
+      const select=dialog.querySelector('select'),status=dialog.querySelector('[data-merge-status]'),confirm=dialog.querySelector('[data-merge-confirm]'),cancel=dialog.querySelector('[data-merge-cancel]');
+      select.replaceChildren(...targets.map(id=>option(id,name(id))));
+      let saved=null,saving=false;
+      cancel.onclick=()=>{if(!saving)dialog.close();};
+      dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
+      confirm.onclick=async()=>{
+        saving=true;editing=true;confirm.disabled=cancel.disabled=select.disabled=true;status.textContent='Сохраняем…';
+        try{saved=await post('/api/speech-edit',{folder:original.folder,revision:original.edit_revision,action:'merge_speakers',source,target:select.value});}
+        catch(error){status.textContent=error.message;confirm.disabled=cancel.disabled=select.disabled=false;saving=false;editing=false;return;}
+        saving=false;editing=false;dialog.close();
+      };
+      dialog.onclose=()=>{mergeDialog=null;dialog.remove();opener?.isConnected?opener.focus():null;if(saved)onSave(saved);resolve(saved);};
+      document.body.append(dialog);dialog.showModal();cancel.focus();
+    });
   };
   function speakerActionIcon(path){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');

@@ -95,7 +95,7 @@
     } catch (error) { $('run-message').textContent = error.message; }
     finally { button.disabled = false; }
   }
-  let namesFolder = null, namesLoadingFolder = null;
+  let namesFolder = null, namesLoadingFolder = null, namesBase = {};
   async function loadSpeakerNames() {
     const folder = lastSnapshot?.folder;
     if ($('speaker-settings').hidden || !folder || namesFolder === folder || namesLoadingFolder === folder) return;
@@ -107,14 +107,29 @@
       if (lastSnapshot?.folder !== folder) return;
       const result = data.result;
       if (!result || result.status !== 'done') throw Error('Имена доступны после завершения распознавания');
-      const names = [...new Set([...result.segments.map(row => row.speaker).filter(Boolean), ...Object.keys(result.speaker_names || {})])];
+      // speaker_options already leaves out participants merged into another one.
+      const names = [...new Set([...result.segments.map(row => row.speaker).filter(Boolean), ...(result.speaker_options || Object.keys(result.speaker_names || {})).filter(id => id !== 'unknown')])];
+      const spoken = new Set(result.segments.map(row => row.speaker));
       $('speaker-names').replaceChildren(...names.map(speaker => {
         const count=result.segments.filter(row=>row.speaker===speaker).length;
         const label = text('label', (result.speaker_names?.[speaker] || (speaker==='unknown'?'Участник не указан':speaker))+' · реплик: '+count), input = document.createElement('input');input.className='vd-input';
         input.dataset.speaker = speaker; input.maxLength = 100; input.placeholder = 'Имя участника';
-        input.value = result.speaker_names?.[speaker] || ''; label.append(input); return label;
+        input.value = result.speaker_names?.[speaker] || ''; label.append(input);
+        if (speaker === 'unknown' || !spoken.has(speaker)) return label;
+        const merge = text('button', 'Объединить с…', 'vd-button vd-button--quiet vd-button--compact'); merge.type = 'button';
+        merge.dataset.mergeSpeaker = speaker;
+        merge.setAttribute('aria-label', 'Объединить участника ' + (result.speaker_names?.[speaker] || speaker) + ' с другим участником');
+        merge.onclick = async () => {
+          merge.disabled = true;
+          try {
+            const saved = await window.mergeSpeakers({...result, folder}, speaker, saved => { namesFolder = null; savedSpeech(saved, folder); loadSpeakerNames(); });
+            if (saved) $('speaker-names-status').textContent = 'Участники объединены. Отменить можно кнопкой «Отменить».';
+          } catch (error) { $('speaker-names-status').textContent = error.message; }
+          finally { merge.disabled = false; }
+        };
+        const row = text('div', '', 'speaker-name-row'); row.append(label, merge); return row;
       }));
-      namesFolder = folder;
+      namesFolder = folder; namesBase = result.speaker_names || {};
       $('speaker-names-status').textContent = names.length ? 'Введите имена вместо обозначений голосов. Они применятся ко всей расшифровке.' : 'В этой записи голоса не выделены.';
     } catch (error) { if (lastSnapshot?.folder === folder) $('speaker-names-status').textContent = error.message; }
     finally {
@@ -134,7 +149,8 @@
     if (!folder) return;
     const button = event.submitter; button.disabled = true;
     try {
-      const names = Object.fromEntries([...$('speaker-names').querySelectorAll('input')].map(input => [input.dataset.speaker, input.value.trim()]));
+      // Names of participants merged away stay stored, so ↶ can bring them back.
+      const names = {...namesBase, ...Object.fromEntries([...$('speaker-names').querySelectorAll('input')].map(input => [input.dataset.speaker, input.value.trim()]))};
       await json('/api/speech-names', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({folder, speaker_names: names})});
       $('speaker-names-status').textContent = 'Имена сохранены.';
       delete rendered['speech-feed']; poll();
@@ -435,6 +451,44 @@
     show({...lastSnapshot,speech:saved.segments.map(row=>({...row,translation:saved.translations?.[row.id]})),
       unresolved:saved.unresolved||[],speaker_names:saved.speaker_names||{},speech_edit_revision:saved.edit_revision,speaker_options:saved.speaker_options||[]});
   }
+  // Doubtful fragments: replies without a genuine end (end < 0) and the recognition gaps the app already lists.
+  // Nothing else counts; navigation never changes or invents a time.
+  const suspiciousCount = snapshot => (snapshot.speech || []).filter(row => row.end < 0).length + (snapshot.unresolved || []).length;
+  const suspiciousRows = () => [...$('speech-feed').querySelectorAll('[data-gap-id],[data-suspicious]')];
+  let suspiciousCurrent = null;
+  async function stepSuspicious(direction) {
+    const rows = suspiciousRows();
+    if (!rows.length) return;
+    if (window.mayLeaveQuickReply && !await window.mayLeaveQuickReply()) return;
+    window.closeQuickReplyEdit?.();
+    const at = suspiciousCurrent ? rows.indexOf(suspiciousCurrent) : -1;
+    let next;
+    if (at >= 0) next = rows[(at + direction + rows.length) % rows.length];
+    else {
+      const time = video.currentTime || 0, start = row => row.dataset.gapId ? lastSnapshot?.unresolved?.find(gap => gap.id === row.dataset.gapId)?.start : lastSnapshot?.speech[row.dataset.speechIndex]?.start;
+      next = direction > 0 ? rows.find(row => start(row) >= time) ?? rows[0] : [...rows].reverse().find(row => start(row) < time) ?? rows.at(-1);
+    }
+    for (const row of rows) row.classList.toggle('current', row === next);
+    suspiciousCurrent = next;
+    window.recordingUI?.pauseLink();
+    const feed = $('speech-feed');
+    feed.scrollTop += next.getBoundingClientRect().top - feed.getBoundingClientRect().top - 24;
+    next.tabIndex = -1; next.focus({preventScroll: true});
+    next.addEventListener('blur', () => next.classList.remove('current'), {once: true});
+  }
+  function paintSuspicious(snapshot) {
+    const count = suspiciousCount(snapshot), box = $('suspicious-nav');
+    box.hidden = !count;
+    $('suspicious-count').textContent = count + ' ' + (count % 10 === 1 && count % 100 !== 11 ? 'сомнительный' : 'сомнительных');
+    if (!count) suspiciousCurrent = null;
+  }
+  $('suspicious-prev').onclick = () => stepSuspicious(-1);
+  $('suspicious-next').onclick = () => stepSuspicious(1);
+  // F8 / Shift+F8 are free in the playback and search shortcuts; a modal dialog keeps them.
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'F8' || event.ctrlKey || event.altKey || event.metaKey || $('suspicious-nav').hidden || document.querySelector('dialog[open]')) return;
+    event.preventDefault(); stepSuspicious(event.shiftKey ? -1 : 1);
+  });
   function show(snapshot, job) {
     job = job || snapshot.job;
     if (job?.status === 'queued' || !snapshot.running && (!lastSnapshot || lastSnapshot.running)) follow.checked = false;
@@ -515,7 +569,7 @@
     }
     $('subtitle-mode-label').hidden = !snapshot.translation_url;
     document.body.dataset.subtitles = snapshot.translation_url ? $('subtitle-mode').value : 'original';
-    changed('speech-count', [snapshot.speech.length, snapshot.speech_count, snapshot.unresolved], node => paintSpeechCount(snapshot, node));
+    changed('speech-count', [snapshot.speech.length, snapshot.speech_count, snapshot.unresolved, suspiciousCount(snapshot)], node => { paintSpeechCount(snapshot, node); paintSuspicious(snapshot); });
     if(snapshot.speech_edit_revision)window.bindSpeechHistory($('stage-speech'),snapshot.folder,saved=>savedSpeech(saved,snapshot.folder));
     changed('speech-feed', [snapshot.speech, snapshot.unresolved, snapshot.speaker_names, snapshot.speech_edit_revision, snapshot.speaker_options, Boolean(snapshot.speech_editor_url)], node => {
       // Polling must not replace a user's open quick editor or inline speaker field.
@@ -553,6 +607,7 @@
         const {source,index}=entry;
         const row = text('div', '', 'utterance'),heading=text('div','','reply-heading'),tools=text('div','','reply-tools');
         row.dataset.speechIndex=index;
+        if(source.end<0)row.dataset.suspicious='';
         if(previousSpeaker!==null&&previousSpeaker===(source.speaker||'unknown'))row.dataset.sameSpeaker='';
         previousSpeaker=source.speaker||'unknown';
         if(arriving&&!known.has(replyKey(source))){

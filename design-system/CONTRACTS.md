@@ -595,7 +595,7 @@ Checkbox меню «Вид» возвращает совместимый реж�
 | Навигация studio.js | query `job`, `folder`, `stage`, `report`; tabs source/speech/notes; `window.studioUI` | aria tabs и keyboard, dirty guard report iframe, reportVariant/resetReport/refreshReport |
 | Источник create.js | GET `/api/speech-inventory`, `/api/runs`; POST `/api/speech-run` существующий video или POST `/api/upload` File | альтернативный источник data и версионность; media options; параметры зависят от текущего speech/construction выбора |
 | Результат | GET `/api/job?id=`, `/api/progress?job|folder`, `/api/request`; construction-ready/started | selected snapshot, previous_report_url во время нового notes, video sync/follow, translation blocks |
-| Правка speech-edit.js | POST `/api/speech-edit` `{folder,revision,index,action,text,speaker,translation}` + `start,end` при edit; `at,right_text,right_speaker,right_translation` при split; `{folder,revision,action:'replace',changes:[{index,text}]}` при поиске и замене | optimistic concurrency; граница внутри интервала; переводы переносятся вручную; ошибки оставляют dialog или поле правки на месте открытыми с введённым текстом |
+| Правка speech-edit.js | POST `/api/speech-edit` `{folder,revision,index,action,text,speaker,translation}` + `start,end` при edit; `at,right_text,right_speaker,right_translation` при split; `{folder,revision,action:'replace',changes:[{index,text}]}` при поиске и замене; `{folder,revision,action:'merge_speakers',source,target}` при объединении участников; `restore` принимает `hidden_speakers` | optimistic concurrency; граница внутри интервала; переводы переносятся вручную; ошибки оставляют dialog или поле правки на месте открытыми с введённым текстом |
 | Имена / повтор речи | POST `/api/speech-names` `{folder,speaker_names}`; `/api/speech-run` `{video,title,engine,mode:audio,speech_only:true}` | старые результаты сохраняются, speaker ids стабильны |
 | Перевод / подключения | GET/POST `/api/translation-settings`; GET `/api/gemini-models` | ключ не возвращается клиенту; `gemini_consent` — одна галочка для обоих тарифов; изменения следующих блоков не переписывают готовые |
 | Construction | GET/POST `/api/construction-settings`; GET `/api/construction-models?provider=`; POST `/api/construction-plan`, `/api/notes-run` `{folder,settings}` | input/material/provider/model/strategy/grouping/context_tokens/output_tokens/chunk_seconds/max_chunk_seconds/max_chunk_chars/prompt; numeric типы; plan version stale guard; construction-settings-snapshot |
@@ -889,3 +889,38 @@ LM Studio (повторный inventory перед генерацией); HTTP a
 сохраняя общий provider/model вместо legacy notes-settings. Общий выбор используется
 переводом/конспектами/статьями по умолчанию; явные настройки конкретного задания,
 legacy API совместимость, prompts, snapshot/revision/dirty guards сохранены.
+
+## Объединение участников — 11.12.2026
+
+В «Участники…» (`#speaker-settings`) у каждого участника с репликами, кроме «Участник не указан»,
+есть тихая compact-кнопка «Объединить с…» (`[data-merge-speaker]`, `aria-label` с именем) рядом
+с полем имени (`.speaker-name-row`). `window.mergeSpeakers` (`speech-edit.js`) открывает
+native `<dialog class="vd-dialog">` (`aria-labelledby`, showModal): выбор участника-получателя
+(`[data-merge-target]`, без самого участника, включая «Участник не указан»), текст о числе
+переносимых реплик, «Отмена» (получает фокус; Escape закрывает) и «Объединить». Пока идёт
+сохранение, диалог не закрывается; ошибка остаётся в `[data-merge-status]`. Перед открытием
+действует `mayLeaveQuickReply`, при открытой правке реплики диалог не открывается.
+Сохранение — один `/api/speech-edit action=merge_speakers` с `edit_revision` и одним шагом ↶/↷
+(история хранит снимок до и после; `restore` передаёт `hidden_speakers`). Меняется только `speaker`
+реплик: id, время (в т. ч. `end=-1`), текст и переводы остаются. После сохранения список,
+шкала участников и цвета (`window.speakerTones`) считаются по `speaker_options` без
+присоединённого участника, «Абзацы» (`data-same-speaker`) склеивают ставшие соседними реплики
+одного участника. Имя присоединённого участника остаётся в `speaker_names`, чтобы ↶ вернула его.
+Форма «Переименовать во всех репликах» отправляет `speaker_names` вместе с сохранёнными именами.
+
+## Сомнительные фрагменты — 11.12.2026
+
+`#suspicious-nav` (`role=group`, «Сомнительные фрагменты») находится в `.subtitle-tools` рядом со
+счётчиком реплик и скрыт, пока сомнительных нет. Состав: `↑` `#suspicious-prev`, `#suspicious-count`
+(`role=status`, «N сомнительных», «1 сомнительный»), `↓` `#suspicious-next`; кнопки с `aria-label`
+«Предыдущий / Следующий сомнительный фрагмент». Сомнительны только: реплики снимка с `end < 0`
+(настоящего конца нет, `data-suspicious` на `.utterance`) и ожидающие участки без таймкодов
+(`snapshot.unresolved`, `[data-gap-id]`). Другие эвристики не применяются. Переход идёт по порядку на
+странице (по времени начала) по кругу; без текущего фрагмента начинается от позиции видео. Он прокручивает
+список к строке, отмечает её классом `.current`, переводит на неё фокус (`tabindex=-1`) и вызывает
+`recordingUI.pauseLink()`, как ручная прокрутка. Позиция видео, время, текст и данные не меняются,
+конец не вычисляется. Перед переходом действует `mayLeaveQuickReply` (открытая правка реплики с
+несохранённым текстом спрашивает подтверждение). Сочетания F8 / Shift+F8 (без Ctrl/Alt/Meta, при
+закрытых модальных dialog) не пересекаются с `playback.js` (Ctrl+…) и `find-replace.js` (Ctrl+F/H, F3);
+они перечислены в «Справка → Сочетания клавиш», раздел «Проверка расшифровки». `.current` у реплики —
+та же мягкая заливка, что у активной (`.utterance.current::before`).

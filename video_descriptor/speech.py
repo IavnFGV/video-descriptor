@@ -46,8 +46,15 @@ def editable_result(folder, result):
                               for index, row in enumerate(result['segments']) if index < len(transcript)]
     result['speaker_options'] = sorted({s['speaker'] for s in result['segments']} | set(result.get('speaker_names', {})) | {'unknown'})
     edits = read_json(folder / 'transcript-edits.json')
+    result['hidden_speakers'] = []
     if edits:
         result['segments'] = edits['segments']
+        # Participants merged into another one leave the lists unless a reply still uses them.
+        hidden = [item for item in edits.get('hidden_speakers') or [] if isinstance(item, str)]
+        used = {row.get('speaker') for row in result['segments']}
+        result['hidden_speakers'] = hidden
+        result['speaker_options'] = [item for item in result['speaker_options']
+                                     if item not in hidden or item in used]
     result['translations'] = {**read_json(folder / 'translations.json', {}),
                               **(edits or {}).get('translations', {})}
     if transcript or result['translations']:
@@ -60,6 +67,28 @@ def editable_result(folder, result):
     result['edit_revision'] = hashlib.sha256(
         json.dumps([result['segments'], result['translations']], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     return result
+
+
+def write_edits(folder, segments, translations, hidden=None):
+    """Save the edit overlay; `hidden` None keeps the merged-away participants already recorded."""
+    payload = {'segments': segments, 'translations': translations, 'updated': time.time()}
+    if hidden is None:
+        hidden = (read_json(folder / 'transcript-edits.json', {}) or {}).get('hidden_speakers')
+    if hidden:
+        payload['hidden_speakers'] = hidden
+    write_json(folder / 'transcript-edits.json', payload)
+
+
+def refresh_reports_tolerant(folder):
+    """Rebuild file reports after a save; a reply without a real end (end=-1) cannot enter a report source."""
+    if not ((folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file()):
+        return
+    from .translate import refresh_reports
+    try:
+        refresh_reports(folder)
+    except ValueError:
+        # The saved participants and text stay; the report is rebuilt by the next save of a complete transcript.
+        record('report_refresh_skipped', folder=folder, stage='speech', status='error', reason='unknown_end')
 
 
 def subtitle_result(folder):
@@ -109,10 +138,31 @@ def edit_utterance(root, value):
                     raise ValueError('Некорректный текст или участник')
             if any(not isinstance(key, str) or not isinstance(text, str) or len(text) > 100000 for key, text in translations.items()):
                 raise ValueError('Некорректный перевод')
-            write_json(folder / 'transcript-edits.json', {'segments': rows, 'translations': translations, 'updated': time.time()})
-            if (folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file():
-                from .translate import refresh_reports
-                refresh_reports(folder)
+            hidden = value.get('hidden_speakers')
+            if hidden is not None and (not isinstance(hidden, list) or len(hidden) > 1000
+                                       or any(item not in known or item == 'unknown' for item in hidden)):
+                raise ValueError('Некорректный список объединённых участников')
+            write_edits(folder, rows, translations, hidden)
+            refresh_reports_tolerant(folder)
+            return editable_result(folder, original)
+        if value.get('action') == 'merge_speakers':
+            # Every reply of `source` moves to `target`; ids, times, text and translations stay untouched.
+            known = {s['speaker'] for s in original['segments']} | set(original.get('speaker_names', {})) | {'unknown'}
+            source, target = value.get('source'), value.get('target')
+            if (not isinstance(source, str) or not isinstance(target, str) or source == target
+                    or source not in known or target not in known or source == 'unknown'):
+                raise ValueError('Выберите двух разных участников из списка')
+            moved = [row for row in result['segments'] if row.get('speaker') == source]
+            if not moved:
+                raise ValueError('У участника нет реплик для переноса')
+            segments = [{**row, 'speaker': target} if row.get('speaker') == source else row
+                        for row in result['segments']]
+            translations = read_json(folder / 'transcript-edits.json', {}).get('translations', {})
+            hidden = [*result['hidden_speakers'], *([source] if source not in result['hidden_speakers'] else [])]
+            if target in hidden:
+                hidden.remove(target)
+            write_edits(folder, segments, translations, hidden)
+            refresh_reports_tolerant(folder)
             return editable_result(folder, original)
         if value.get('action') == 'replace':
             # Find and replace: new text for several replies in one write (one undo step).
@@ -131,8 +181,7 @@ def edit_utterance(root, value):
                 seen.add(index)
                 segments[index] = {**segments[index], 'text': text.strip()}
             translations = read_json(folder / 'transcript-edits.json', {}).get('translations', {})
-            write_json(folder / 'transcript-edits.json', {'segments': segments, 'translations': translations,
-                                                         'updated': time.time()})
+            write_edits(folder, segments, translations)
             if (folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file():
                 from .translate import refresh_reports
                 refresh_reports(folder)
@@ -171,8 +220,7 @@ def edit_utterance(root, value):
                 translations[unresolved_id] = translated.strip()
             else:
                 translations.pop(unresolved_id, None)
-            write_json(folder / 'transcript-edits.json', {'segments': segments, 'translations': translations,
-                                                         'updated': time.time()})
+            write_edits(folder, segments, translations)
             if (folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file():
                 from .translate import refresh_reports
                 refresh_reports(folder)
@@ -217,8 +265,7 @@ def edit_utterance(root, value):
                 if not isinstance(translated, str) or len(translated) > 100_000:
                     raise ValueError('Перевод — до 100 000 символов')
                 translations[id] = translated.strip()
-        write_json(folder / 'transcript-edits.json', {'segments': segments, 'translations': translations,
-                                                     'updated': time.time()})
+        write_edits(folder, segments, translations)
         if (folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file():
             from .translate import refresh_reports
             refresh_reports(folder)
