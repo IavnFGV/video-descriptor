@@ -64,7 +64,7 @@ body.recording-workspace:has(>.vd-global-nav){max-width:none}
 .recording-workspace #stage-speech>section,.recording-workspace #stage-notes>section,.recording-workspace #material-panel>section{padding:var(--vd-space-4)}
 .recording-workspace #speech-feed{max-height:55vh;overflow:auto;scrollbar-gutter:stable}
 .recording-workspace #report-editor-card> .card-heading{display:none}
-.recording-workspace #report-editor{border:0;border-radius:0;height:76vh;min-height:460px}
+.recording-workspace #report-editor{border:0;border-radius:0;height:max(160px,var(--frame-fit,76vh));min-height:0}
 .recording-workspace .stage-content:has(#stage-source:not([hidden])){min-width:0}
 .recording-workspace #recording-processing{font-size:var(--vd-label)}
 .recording-workspace:not(.recording-busy) #stage-progress{display:none}

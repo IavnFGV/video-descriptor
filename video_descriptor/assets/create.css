@@ -284,7 +284,7 @@ body.recording-workspace:has(>.vd-global-nav){max-width:none}
 .recording-workspace #stage-speech>section,.recording-workspace #stage-notes>section,.recording-workspace #material-panel>section{padding:var(--vd-space-4)}
 .recording-workspace #speech-feed{max-height:55vh;overflow:auto;scrollbar-gutter:stable}
 .recording-workspace #report-editor-card> .card-heading{display:none}
-.recording-workspace #report-editor{border:0;border-radius:0;height:76vh;min-height:460px}
+.recording-workspace #report-editor{border:0;border-radius:0;height:max(160px,var(--frame-fit,76vh));min-height:0}
 .recording-workspace .stage-content:has(#stage-source:not([hidden])){min-width:0}
 .recording-workspace #recording-processing{font-size:var(--vd-label)}
 .recording-workspace:not(.recording-busy) #stage-progress{display:none}
@@ -623,14 +623,14 @@ body.vd-desktop.sidebar-collapsed:has(>.vd-global-nav){padding-left:var(--vd-pag
 .vd-desktop.recording-workspace #source-details{padding:var(--vd-space-3);border:1px solid var(--vd-border);border-radius:var(--vd-desktop-panel-radius);background:var(--vd-surface)}
 .vd-desktop.recording-workspace #stage-notes{padding-top:var(--vd-space-4);border-top:1px solid var(--vd-border)}
 .vd-desktop.recording-workspace .material-tabs{max-width:400px;margin-bottom:var(--vd-group-gap)}
-.vd-desktop.recording-workspace #report-editor{height:65vh;min-height:400px}
+.vd-desktop.recording-workspace #report-editor{height:max(160px,var(--frame-fit,65vh));min-height:0}
 html[data-workspace-layout=stacked] .vd-desktop.recording-workspace.has-recording .studio-layout,
 html[data-view-video=false] .vd-desktop.recording-workspace.has-recording .studio-layout{grid-template-columns:minmax(0,1fr)}
 html[data-workspace-layout=stacked] .vd-desktop.recording-workspace.has-recording #speech-feed{max-height:55vh}
 .vd-desktop .library-heading{margin-bottom:var(--vd-space-4)}
 
 .vd-desktop #personal-notes{padding:var(--vd-space-4)}
-.vd-desktop .notes-toolbar{gap:var(--vd-control-gap);flex-wrap:wrap;padding-bottom:var(--vd-space-3);border-bottom:1px solid var(--vd-border)}
+.vd-desktop .notes-toolbar{gap:var(--vd-control-gap);flex-wrap:wrap}
 .vd-desktop #personal-preview{max-width:var(--vd-reading-width);font-size:var(--vd-reading);line-height:1.7}
 /* Embedded reports deliberately have no second application chrome. */
 body:has(>#personal-notes) .notes-toolbar{gap:var(--vd-control-gap)}
@@ -638,7 +638,6 @@ dialog.vd-dialog,dialog.reply-editor{border-radius:var(--vd-radius-dialog)}
 .desktop-help-version{margin-bottom:0}
 /* The primary transcript scrolls independently. Do not float video over lower reports. */
 .vd-desktop.recording-workspace #shared-player{position:static;align-self:start}
-.vd-embedded .notes-toolbar{gap:var(--vd-control-gap);margin:0 0 var(--vd-space-3)}
 .vd-embedded #personal-preview{min-height:120px!important;font-size:var(--vd-reading);line-height:1.7}
 .vd-desktop .file-drop{position:relative}
 .vd-desktop .file-drop input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}

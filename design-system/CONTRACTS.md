@@ -24,6 +24,13 @@
 Браузерные проверки `file_details_checks`, `workspace_material_checks` и
 `verify-recording-ui --spacing-only` открывают меню перед удалением.
 
+Редактор конспекта/статьи: `.notes-toolbar` и `.notes-actions` обёрнуты в `.notes-bar`;
+`#download-notes`, `#download-html`, `#download-draft` — пункты `details.notes-export`
+с прежними ids и handlers; `#save-notes` последний. `#editor-status[data-routine]`
+(«Открыт ваш …», «Открываем …») скрыт во встроенном режиме; остальные статусы видны.
+`report-embed.js` пишет высоту тела в `--frame-fit` у `#report-editor` и высоту окна в
+`--host-h`; внутренние ограничения не используют vh рамки. `resize:vertical` сохранён.
+
 10.12.2026, спокойный стиль интерфейса:
 `/api/jobs` дополняет запись полем `duration` (секунды) из `processed_duration`
 манифеста `output/<folder>/manifest.json`, только при безопасном имени папки и

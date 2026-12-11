@@ -73,8 +73,8 @@
   const undo=document.createElement('button'),redo=document.createElement('button'),reset=document.createElement('button');
   undo.className=redo.className=reset.className='vd-button vd-button--quiet vd-button--compact';undo.id='undo-notes';redo.id='redo-notes';reset.id='reset-notes';
   for(const button of [undo,redo,reset])button.type='button';
-  undo.textContent='↶ Отменить';redo.textContent='↷ Повторить';reset.textContent='Сбросить несохранённые правки';
-  undo.title='Ctrl+Z';redo.title='Ctrl+Shift+Z';actions.insertBefore(undo,saveButton);actions.insertBefore(redo,saveButton);actions.insertBefore(reset,document.getElementById('add-section'));
+  undo.textContent='↶';redo.textContent='↷';undo.setAttribute('aria-label','Отменить');redo.setAttribute('aria-label','Повторить');reset.textContent='Сбросить несохранённые правки';
+  undo.title='Отменить · Ctrl+Z';redo.title='Повторить · Ctrl+Shift+Z';actions.insertBefore(undo,saveButton);actions.insertBefore(redo,saveButton);actions.insertBefore(reset,document.getElementById('add-section'));
   function historyButtons(){const size=editor.codemirror.historySize();undo.disabled=loading||saving||Boolean(sectionDialog)||!size.undo;redo.disabled=loading||saving||Boolean(sectionDialog)||!size.redo;reset.disabled=loading||saving||!dirty;}
   function undoNotes(){if(saving||sectionDialog)return;editor.codemirror.undo();updatePreview();historyButtons();}
   function redoNotes(){if(saving||sectionDialog)return;editor.codemirror.redo();updatePreview();historyButtons();}
@@ -109,7 +109,16 @@
   let hoveredSection=null;
   let controlTimer;
   document.addEventListener('keyup',event=>{if(event.key==='Control')clearTimeout(controlTimer);});
-  function notify(text) { message.textContent = text; }
+  // Routine "opened" messages duplicate the workspace origin line, so the embedded view hides them.
+  function notify(text, routine=false) { message.textContent = text; message.toggleAttribute('data-routine', routine); }
+  document.addEventListener('click', event => {
+    for (const menu of document.querySelectorAll('details.vd-menu[open]'))
+      if (!menu.contains(event.target) || event.target.closest('.vd-menu-list button')) menu.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    const menu = event.key === 'Escape' && event.target.closest?.('details.vd-menu[open]');
+    if (menu) { event.stopPropagation(); menu.open = false; menu.querySelector('summary').focus(); }
+  }, true);
   function download(text, name = document.getElementById('personal-notes').dataset.resultKind==='article'?'article.md':'notes.user.md') {
     const url = URL.createObjectURL(new Blob([text], {type: 'text/markdown;charset=utf-8'}));
     const link = document.createElement('a'); link.href = url; link.download = name;
@@ -295,7 +304,7 @@
       try { draft = JSON.parse(localStorage.getItem(draftKey)); } catch (_) {}
       if (draft && draft.revision === revision && draft.text !== savedText) {
         editor.value(draft.text); dirty = true; notify('Восстановлен несохранённый черновик');
-      } else notify(result.personal ? (article?'Открыта ваша статья':'Открыт ваш конспект') : 'Черновик модели — можно редактировать');
+      } else notify(result.personal ? (article?'Открыта ваша статья':'Открыт ваш конспект') : 'Черновик модели — можно редактировать', Boolean(result.personal));
       if (draft && draft.revision !== revision) {
         const recover = document.getElementById('download-draft'); recover.hidden = false;
         recover.addEventListener('click', () => download(draft.text, 'notes.draft.md'));

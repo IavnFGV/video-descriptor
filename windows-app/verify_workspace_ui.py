@@ -292,6 +292,8 @@ def run(args, report):
         frame_click('#save-notes')
         wait_for(lambda: cdp.evaluate('!document.querySelector("#report-editor").contentWindow.notesEditorDirty()'))
         for selector, pattern in [('#download-notes', '*.md'), ('#download-html', '*.html')]:
+            # Markdown/HTML live in the editor "Экспорт" menu; open it as a user does.
+            cdp.evaluate('document.querySelector("#report-editor").contentDocument.querySelector(".notes-export").open=true')
             frame_click(selector)
             wait_for(lambda pattern=pattern: list(downloads.glob(pattern)))
         html = next(downloads.glob('*.html')).read_text(encoding='utf-8')

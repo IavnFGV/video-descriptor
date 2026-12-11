@@ -18,6 +18,12 @@ section[role=alert]{border-color:var(--vd-warning);background:var(--vd-warning-b
 /* Translation UI is retired; stored subtitle artifacts remain compatible. */
 #subtitle-mode,.subtitle-ru{display:none!important}
 body[data-subtitles] .subtitle-original{display:block!important}
-/* Editor actions: one compact row; export keeps the shared label style. */
-.notes-actions{row-gap:var(--vd-space-2)}
-.notes-actions .export-label{margin-inline-start:auto;color:var(--vd-muted);font-size:var(--vd-label)}
+/* Editor bar: view switch on the left, actions on the right, Save is the only primary. */
+.notes-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--vd-space-2) var(--vd-space-4);margin-bottom:var(--vd-space-3)}
+.notes-bar>.notes-toolbar{margin:0}
+.notes-bar>.notes-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--vd-space-1);margin:0 0 0 auto}
+.notes-export .vd-menu-list{right:0;left:auto;min-width:180px}
+.notes-export>summary::after{content:'';width:12px;height:12px;margin-left:var(--vd-space-1);background:currentColor;-webkit-mask:var(--vd-icon-chevron) center/contain no-repeat;mask:var(--vd-icon-chevron) center/contain no-repeat}
+[data-editing=false] #undo-notes,[data-editing=false] #redo-notes,[data-editing=false] #save-notes:disabled,#reset-notes:disabled{display:none}
+#editor-status:empty,.vd-embedded #editor-status[data-routine]{display:none}
+#outline-group{padding:var(--vd-space-2) var(--vd-space-3)}
