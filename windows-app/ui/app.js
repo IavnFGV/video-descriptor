@@ -18,13 +18,22 @@
     if(details)details.open=true;
     return false;
   }
+  const currentView=()=>['new','settings','diagnostics'].includes(location.hash.slice(1))?location.hash.slice(1):'records';
+  // Plain recognition loading (scope "new") explains the disabled start button only on «Новая запись»;
+  // errors, required actions and component operations (scope "all") stay visible on every page except settings.
+  function placeBootstrapNotice(scope) {
+    const notice=$('bootstrap-notice');
+    if(scope)notice.dataset.scope=scope;
+    const view=currentView();
+    notice.hidden=view==='settings'||(view!=='new'&&notice.dataset.scope==='new');
+  }
   function showView(focus=false) {
     if(selected&&!['new','settings','diagnostics'].includes(location.hash.slice(1))){
       location.replace('/create?'+new URLSearchParams({job:selected}));return;
     }
-    const view=['new','settings','diagnostics'].includes(location.hash.slice(1))?location.hash.slice(1):'records';
+    const view=currentView();
     $('readiness-panel').hidden=view!=='diagnostics';
-    $('bootstrap-notice').hidden=view==='settings';
+    placeBootstrapNotice();
     $('setup-callout').hidden=view==='settings'||$('setup-callout').dataset.complete==='true';
     $('page-workspace').classList.toggle('workspace--single',view!=='diagnostics');
     $('new-record-view').hidden=view!=='new';
@@ -224,7 +233,7 @@
         $('start').disabled=storageLocked||uploading||!ready||!d.ffmpeg||c.preparing||!!c.operation;
         $('start-npu').hidden=!!ready||!chosen;$('start-npu').disabled=c.preparing||!!c.operation;
         $('npu-notice').textContent=ready?'Распознавание готово. Можно добавить запись.':'Подготавливаем распознавание в фоне. Выбранный файл сохраняется.';
-        if(!componentBusy){$('bootstrap-notice').dataset.state=ready&&!c.preparing?'ready':'attention';$('bootstrap-message').textContent=c.preparing?'Подготавливаем распознавание…':ready?'Распознавание готово':c.error?'Не удалось подготовить распознавание. Повторите.':'Нужно подготовить распознавание';$('prepare-speech').hidden=!!ready||c.preparing;}
+        if(!componentBusy){placeBootstrapNotice(c.preparing?'new':'all');$('bootstrap-notice').dataset.state=ready&&!c.preparing?'ready':'attention';$('bootstrap-message').textContent=c.preparing?'Подготавливаем распознавание…':ready?'Распознавание готово':c.error?'Не удалось подготовить распознавание. Повторите.':'Нужно подготовить распознавание';$('prepare-speech').hidden=!!ready||c.preparing;}
         $('ai-summary').textContent=(ready?'Распознавание готово. ':'Распознавание требует подготовки. ')+(d.ollama.ready?'Локальный AI подключён. ':'Локальный AI не подключён. ')+(diarizationConfigured?'Разделение по участникам доступно.':'Участники подготавливаются при первом использовании.');
         aiComponents([
           {name:'Распознавание речи',tone:c.preparing?'busy':ready?'ok':'warn',state:c.preparing?'Подготавливается…':ready?'Готово':'Не подготовлено',section:'setup-card',action:ready||c.preparing?'Настроить':'Подготовить',prepare:!ready&&!c.preparing},
@@ -608,7 +617,7 @@
     const whisper=data.profiles.whisper_model;
     $('prepare-sources').textContent='Источники: '+(whisper?whisper.source+' (распознавание ≈'+Math.ceil((whisper.recorded_download_bytes||whisper.files.reduce((sum,file)=>sum+file.bytes,0))/1024**2)+' МиБ); ':'')+(diarization?.state==='ready'?'Участники подготовлены, повторная загрузка не нужна; ':'Hugging Face / PyPI / PyTorch (участники: несколько ГиБ, требуется 8 ГиБ свободного места); ')+'Ollama подключается к внешнему серверу. Установку Ollama и моделей выполните самостоятельно по инструкции ниже.';
     $('cancel-preparation').hidden=!data.active;
-    if(data.active){const active=data.components.find(c=>c.id===data.active);$('bootstrap-notice').dataset.state='attention';$('bootstrap-message').textContent=deviceMessage(active.message)+(active.total?' · '+Math.floor(100*(active.bytes||0)/active.total)+'%':'');$('prepare-speech').hidden=true;}
+    if(data.active){const active=data.components.find(c=>c.id===data.active);placeBootstrapNotice('all');$('bootstrap-notice').dataset.state='attention';$('bootstrap-message').textContent=deviceMessage(active.message)+(active.total?' · '+Math.floor(100*(active.bytes||0)/active.total)+'%':'');$('prepare-speech').hidden=true;}
     for(const item of data.components){
       const box=$('component-'+item.id);
       if(item.id==='diarization'&&!box.deviceLoaded){$('diarization-device').value=item.requested_device||plan.device||'auto';box.deviceLoaded=true;}
@@ -825,7 +834,7 @@
     $('storage-progress').hidden=!data.active;if(t.total){$('storage-progress').max=t.total;$('storage-progress').value=t.bytes||0;}else $('storage-progress').removeAttribute('value');
     $('storage-cleanup').hidden=!t.cleanup_pending||data.restart_required||data.active;
     for(const id of ['save-component-root','save-records-root','pick-component-root','pick-records-root'])$(id).disabled=data.active||data.restart_required||!!t.cleanup_pending;
-    if(data.active||data.restart_required){$('start').disabled=true;$('bootstrap-notice').dataset.state='attention';$('bootstrap-message').textContent=data.restart_required?'Данные перенесены. Полностью завершите приложение через меню трея и откройте снова.':'Переносим данные. Дождитесь завершения.';}
+    if(data.active||data.restart_required){$('start').disabled=true;placeBootstrapNotice('all');$('bootstrap-notice').dataset.state='attention';$('bootstrap-message').textContent=data.restart_required?'Данные перенесены. Полностью завершите приложение через меню трея и откройте снова.':'Переносим данные. Дождитесь завершения.';}
     if(data.active)setTimeout(()=>storageStatus().catch(e=>message(e.message,true)),1000);
   }
   async function storageAction(body){try{await setupPost('storage',body);await storageStatus();}catch(e){$('storage-feedback').textContent=e.message;}}
