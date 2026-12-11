@@ -40,19 +40,35 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         folder = root / 'output' / name; folder.mkdir(parents=True)
         rows = [{'id': f's{i}', 'start': i*30, 'end': i*30+30, 'text': f'Реплика {i}. Проверка синхронизации и правок.', 'speaker':'speaker_1'} for i in range(20 if '--file-details-only' in sys.argv else 80)]
         gaps=[]
+        names={'speaker_1':'Саша'}
+        if '--speakers-quality-only' in sys.argv:
+            # Two participants in runs, two replies without a genuine end and one known recognition gap.
+            for i, row in enumerate(rows):
+                row['speaker'] = 'speaker_2' if i % 4 in (2, 3) else 'speaker_1'
+                if i in (7, 40):
+                    row['end'] = -1
+            names['speaker_2'] = 'Борис'
+            gaps = [{'id':'u-0001600000-0001760000','start':100,'end':110,'status':'unresolved','reason':'invalid_timestamps'}]
         if '--unresolved-only' in sys.argv:
             rows=[]
             gaps=[{'id':'u-0000400000-0000480000','start':25,'end':30,'status':'unresolved','reason':'invalid_timestamps'}]
         write_json(folder / 'manifest.json', {'video': str(video), 'processed_duration': 600 if '--file-details-only' in sys.argv else 2400})
-        write_json(folder / 'speech.json', {'folder': name, 'status': 'done', 'engine': 'whisper-local', 'segments': rows, 'speaker_names': {'speaker_1':'Саша'}, 'unresolved':gaps})
-        write_json(folder / 'transcript.json', rows)
+        write_json(folder / 'speech.json', {'folder': name, 'status': 'done', 'engine': 'whisper-local', 'segments': rows, 'speaker_names': names, 'unresolved':gaps})
+        # The report model needs real ends; the saved edit overlay keeps the genuine «no end» rows.
+        write_json(folder / 'transcript.json', [{**row, 'end': max(row['end'], row['start'] + 1)} for row in rows])
         write_json(folder / 'translations.json', {} if gaps else {'s0':'Сохранённый перевод'})
         write_json(folder / 'frames.json', [])
         if model:
             write_json(folder / 'construction-settings.json', construction.validate({'model': model, 'result_kind': 'article' if name == 'article-a' else 'notes'}))
             write_json(folder / 'notes.json', {'notes': [], 'sections': []})
-            render(folder, video, [Source(**{k:v for k,v in row.items() if k!='speaker'}) for row in rows], [])
+            render(folder, video, [Source(**{k:(max(v,row['start']+1) if k=='end' else v) for k,v in row.items() if k!='speaker'}) for row in rows], [])
             (folder / 'notes.user.md').write_text('## [00:00:00] Начало\n\n'+('Описание.\n\n'*45)+'## [00:01:00] Раздел второй\n\n'+('Подробности.\n\n'*45), encoding='utf-8')
+    if '--speakers-quality-only' in sys.argv:
+        # An overlay saved earlier keeps the genuine «no end» replies the report model cannot hold.
+        for name in ['original', 'notes-a', 'notes-b', 'article-a']:
+            if (root / 'output' / name).is_dir():
+                saved = json.loads((root / 'output' / name / 'speech.json').read_text(encoding='utf-8'))
+                write_json(root / 'output' / name / 'transcript-edits.json', {'segments': saved['segments'], 'translations': {}})
     identity='a'*32
     job_folder=root/'output/jobs'/identity;job_folder.mkdir(parents=True)
     write_json(job_folder/'job.json',{'id':identity,'video':str(video),'filename':video.name,'folder':'notes-a','status':'done','mode':'postprocess','task':'notes','created':1})
@@ -265,6 +281,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         if '--view-pack-only' in sys.argv:
             from view_pack_checks import run
             run(c, wait_for, workspace_ready, out)
+            raise SystemExit(0)
+        if '--speakers-quality-only' in sys.argv:
+            from speakers_quality_checks import run
+            run(c, wait_for, workspace_ready, root, out)
             raise SystemExit(0)
         if '--transitions-only' in sys.argv:
             from transition_checks import run

@@ -451,6 +451,44 @@
     show({...lastSnapshot,speech:saved.segments.map(row=>({...row,translation:saved.translations?.[row.id]})),
       unresolved:saved.unresolved||[],speaker_names:saved.speaker_names||{},speech_edit_revision:saved.edit_revision,speaker_options:saved.speaker_options||[]});
   }
+  // Doubtful fragments: replies without a genuine end (end < 0) and the recognition gaps the app already lists.
+  // Nothing else counts; navigation never changes or invents a time.
+  const suspiciousCount = snapshot => (snapshot.speech || []).filter(row => row.end < 0).length + (snapshot.unresolved || []).length;
+  const suspiciousRows = () => [...$('speech-feed').querySelectorAll('[data-gap-id],[data-suspicious]')];
+  let suspiciousCurrent = null;
+  async function stepSuspicious(direction) {
+    const rows = suspiciousRows();
+    if (!rows.length) return;
+    if (window.mayLeaveQuickReply && !await window.mayLeaveQuickReply()) return;
+    window.closeQuickReplyEdit?.();
+    const at = suspiciousCurrent ? rows.indexOf(suspiciousCurrent) : -1;
+    let next;
+    if (at >= 0) next = rows[(at + direction + rows.length) % rows.length];
+    else {
+      const time = video.currentTime || 0, start = row => row.dataset.gapId ? lastSnapshot?.unresolved?.find(gap => gap.id === row.dataset.gapId)?.start : lastSnapshot?.speech[row.dataset.speechIndex]?.start;
+      next = direction > 0 ? rows.find(row => start(row) >= time) ?? rows[0] : [...rows].reverse().find(row => start(row) < time) ?? rows.at(-1);
+    }
+    for (const row of rows) row.classList.toggle('current', row === next);
+    suspiciousCurrent = next;
+    window.recordingUI?.pauseLink();
+    const feed = $('speech-feed');
+    feed.scrollTop += next.getBoundingClientRect().top - feed.getBoundingClientRect().top - 24;
+    next.tabIndex = -1; next.focus({preventScroll: true});
+    next.addEventListener('blur', () => next.classList.remove('current'), {once: true});
+  }
+  function paintSuspicious(snapshot) {
+    const count = suspiciousCount(snapshot), box = $('suspicious-nav');
+    box.hidden = !count;
+    $('suspicious-count').textContent = count + ' ' + (count % 10 === 1 && count % 100 !== 11 ? 'сомнительный' : 'сомнительных');
+    if (!count) suspiciousCurrent = null;
+  }
+  $('suspicious-prev').onclick = () => stepSuspicious(-1);
+  $('suspicious-next').onclick = () => stepSuspicious(1);
+  // F8 / Shift+F8 are free in the playback and search shortcuts; a modal dialog keeps them.
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'F8' || event.ctrlKey || event.altKey || event.metaKey || $('suspicious-nav').hidden || document.querySelector('dialog[open]')) return;
+    event.preventDefault(); stepSuspicious(event.shiftKey ? -1 : 1);
+  });
   function show(snapshot, job) {
     job = job || snapshot.job;
     if (job?.status === 'queued' || !snapshot.running && (!lastSnapshot || lastSnapshot.running)) follow.checked = false;
@@ -531,7 +569,7 @@
     }
     $('subtitle-mode-label').hidden = !snapshot.translation_url;
     document.body.dataset.subtitles = snapshot.translation_url ? $('subtitle-mode').value : 'original';
-    changed('speech-count', [snapshot.speech.length, snapshot.speech_count, snapshot.unresolved], node => paintSpeechCount(snapshot, node));
+    changed('speech-count', [snapshot.speech.length, snapshot.speech_count, snapshot.unresolved, suspiciousCount(snapshot)], node => { paintSpeechCount(snapshot, node); paintSuspicious(snapshot); });
     if(snapshot.speech_edit_revision)window.bindSpeechHistory($('stage-speech'),snapshot.folder,saved=>savedSpeech(saved,snapshot.folder));
     changed('speech-feed', [snapshot.speech, snapshot.unresolved, snapshot.speaker_names, snapshot.speech_edit_revision, snapshot.speaker_options, Boolean(snapshot.speech_editor_url)], node => {
       // Polling must not replace a user's open quick editor or inline speaker field.
@@ -569,6 +607,7 @@
         const {source,index}=entry;
         const row = text('div', '', 'utterance'),heading=text('div','','reply-heading'),tools=text('div','','reply-tools');
         row.dataset.speechIndex=index;
+        if(source.end<0)row.dataset.suspicious='';
         if(previousSpeaker!==null&&previousSpeaker===(source.speaker||'unknown'))row.dataset.sameSpeaker='';
         previousSpeaker=source.speaker||'unknown';
         if(arriving&&!known.has(replyKey(source))){
