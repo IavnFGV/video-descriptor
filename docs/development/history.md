@@ -1,5 +1,54 @@
 # История изменений
 
+11.12.2026, плавные переходы между страницами (issue #16):
+- `design-system/transitions.css` (только в `app.css` и `create.css`):
+  `@view-transition { navigation: auto }` внутри `prefers-reduced-motion: no-preference`;
+  общая шапка `.desktop-header` — `vd-header` без анимации; старая страница гаснет за
+  fast (`vd-leave`, `--vd-ease-exit`), новая — `vd-enter` за medium; группа `vd-media` —
+  slow. Онлайн- и файловые отчёты и встроенный редактор (`editor.css`) не участвуют;
+- `workspace-view.js` (после выхода `embedded=1`): `pageswap`/`pagereveal` пропускают
+  переход при `!vdMotion.allowed()`; при уходе из библиотеки в `/create?job=` миниатюра
+  строки, при возврате видео записи (по `job` из адреса открытия) получают
+  `vd-media` только на время перехода; прямоугольник передаётся через `sessionStorage`
+  `video-descriptor:ui:morph`. Видео, которое появляется после первого кадра, вырастает
+  из миниатюры Web Animation `transform` за slow; при возврате из back/forward cache
+  миниатюра и видео связываются браузером по имени;
+- `workspace.css`: панели вкладок записи (`#stage-speech`, `#stage-notes`,
+  `#recording-details`, `#recording-processing-tab`) поднимаются `vd-enter` за medium при
+  показе; обработчики вкладок не менялись, выбор, фокус, клавиатура и `material` в URL
+  меняются синхронно. `document.startViewTransition` для вкладок не используется: он
+  откладывает изменение DOM, а существующие обработчики и программные `click()`
+  ожидают видимую панель сразу. В `forced-colors: active` активная реплика вместо
+  градиента получает полосу 4 px `Highlight` у начала строки;
+- `scripts/build-ui-css.py`, `MASTER.md` (раздел «Движение», пункты 8–9),
+  `CONTRACTS.md` (раздел «Переходы между страницами»), `pages/workspace.md`,
+  `SHELL-UNIFICATION.md`, `docs/architecture-windows.md`, `docs/development/README.md`,
+  `docs/development/workspace-view.md`;
+- `tests/test_page_transitions.py`, `scripts/transition_checks.py` и режим
+  `verify-recording-ui.py --transitions-only`.
+Проверено: `--transitions-only` в headless Edge 158 на временной папке (правило
+`@view-transition` есть в `create.css` и `app.css` и отсутствует во встроенном отчёте;
+запись → библиотека, библиотека → запись и «Назад» проходят с переходом, имена
+уникальны на обеих страницах, на старой странице библиотеки `vd-media` — только
+миниатюра выбранной записи, видео вырастает из неё, после перехода имя снято; «Назад»
+восстанавливает библиотеку из back/forward cache и связывает видео с миниатюрой;
+снимок середины перехода при замедлении 0,1×; вкладки мышью и стрелками сразу меняют
+`aria-selected`, фокус и `material`, появившаяся панель получает `vd-enter` 0.25s,
+«Конспект» → «Статья» без новой анимации; отказ ухода с несохранённым конспектом не
+меняет адрес и не вызывает `pageswap`; с выключенными «Анимациями» и при эмулированном
+`prefers-reduced-motion` перехода и роста миниатюры нет; при эмулированном
+`forced-colors` полоса активной реплики видна, у остальных строк её нет), режимы
+`--inline-edit-only`, `--playback-only`, `--find-replace-only`, `--motion-only`,
+`--active-reply-only`, `--workspace-geometry-only`, `ui-screenshots.py` (1000 и
+1440 px), `check-fast.py`. `--workspace-tabs-only` (проверка соседства меню «⋯» и
+версии) и `--desktop-design` (ожидание копирования расшифровки) падают одинаково на
+main и в ветке.
+Ограничения: в headless Edge вход в `/` (главная Windows) иногда открывается без
+перехода (в серии из десяти попыток — шесть раз), изредка и `/create`, а `/output/` — ни разу;
+причина в Chromium не установлена, поэтому проверка повторяет навигацию до шести раз. В установленном WebView2 переходы и их
+задержка не проверялись; ошибка `ResizeObserver loop completed` при загрузке записи
+есть и на main и в проверке отфильтрована.
+
 11.12.2026, живая подсветка активной реплики и появление новых (issue #17):
 - `workspace.css`: в открытой записи активная реплика — псевдоэлемент `::before` под
   текстом (`inset: 0`, `z-index: -1` внутри изолированной строки) с градиентом

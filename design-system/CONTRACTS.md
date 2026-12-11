@@ -634,6 +634,57 @@ CSS: `tokens.css` обнуляет `--vd-duration-*` для `prefers-reduced-mot
 
 Проверка: `verify-recording-ui.py --active-reply-only` (`scripts/active_reply_checks.py`).
 
+В forced-colors (контрастная тема Windows) градиент не показывается: `::before`
+активной реплики становится полосой 4 px (`--vd-space-1`) цвета `Highlight` у
+начала строки (`forced-color-adjust: none`), неактивные строки остаются без полосы.
+
+## Переходы между страницами — 11.12.2026
+
+Политика — в [MASTER](MASTER.md), раздел «Движение», пункты 8–9.
+`design-system/transitions.css` входит только в `app.css` и `create.css`; в нём
+`@view-transition { navigation: auto; }` внутри `@media (prefers-reduced-motion:
+no-preference)`. Поэтому переход возможен только между полными страницами оболочки
+одного сервера (`/`, `/#records`, `/#settings`, `/output/`, `/create`, `/project`,
+`/speech`, справка). Онлайн- и файловые отчёты и встроенный редактор (`editor.css`)
+не участвуют; hash-виды главной (`#records` ↔ `#settings`) остаются переходами внутри
+документа без анимации.
+
+Имена: `.desktop-header` — `vd-header` (группа без анимации; пока новая страница не
+построила шапку, держится старая, затем сразу показывается новая); `vd-media` ставит
+только `workspace-view.js`, на одном элементе страницы и только на время перехода.
+Корень: `::view-transition-old(root)` — `vd-leave` за fast с `--vd-ease-exit`,
+`::view-transition-new(root)` — `vd-enter` за medium с `--vd-ease-enter`; прочие группы —
+medium, `vd-media` — slow.
+
+`workspace-view.js` (после раннего выхода `embedded=1`): `pageswap` и `pagereveal`
+вызывают `skipTransition()`, если `vdMotion.allowed()` ложно. При уходе из библиотеки
+в `/create?job=<id>` миниатюра строки `.job[data-job=<id>] .job-thumb` получает
+`vd-media`; при уходе из записи в `/` или `/output/` — `#process-video` записи, открытой
+по этому `job` (страница записи переписывает адрес на `folder`, поэтому `job` берётся
+из адреса открытия). Прямоугольник элемента сохраняется в `sessionStorage`
+`video-descriptor:ui:morph` (`{job, from:[x,y,w,h]}`) и удаляется на новой странице.
+Если парный элемент виден в момент `pagereveal` (возврат из back/forward cache),
+он получает то же имя, и браузер переводит один в другой. Иначе (запись и список
+загружаются после первого кадра) в течение 1 с после появления элемента он вырастает
+из сохранённого прямоугольника: Web Animation `transform` за `--vd-duration-slow` с
+`--vd-ease-standard`, без изменения раскладки. Имя снимается по `finished`.
+
+Переход начинается только у состоявшейся навигации: отказ dirty guard
+(`mayLeave`, `mayLeaveQuickReply`) оставляет документ без `pageswap` и без перехода.
+
+Вкладки записи: панели `#stage-speech`, `#stage-notes`, `#recording-details`,
+`#recording-processing-tab` в `.recording-workspace.has-recording` получают
+`vd-enter` за medium; анимация запускается при переходе панели из `display: none` в
+показ, в том числе при первом показе записи. Обработчики вкладок не менялись:
+`aria-selected`, `tabIndex`, фокус, Left/Right/Home/End, запись `material` в URL и
+отказ при несохранённом материале работают синхронно, как раньше.
+`document.startViewTransition` для вкладок не используется: он откладывает изменение
+DOM до снимка, а существующие обработчики и программные `click()` ожидают выбранную
+вкладку и видимую панель сразу.
+
+Проверка: `verify-recording-ui.py --transitions-only` (`scripts/transition_checks.py`),
+`tests/test_page_transitions.py`.
+
 ## Состояния и представление
 
 | Модель | Состояния | Представление |

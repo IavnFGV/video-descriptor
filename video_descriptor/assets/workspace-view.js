@@ -32,6 +32,56 @@
     });
   }
   if(new URLSearchParams(location.search).get('embedded')==='1')return;
+  // Page transitions: transitions.css opts full shell pages in; here they are skipped without motion, and the clicked
+  // record's thumbnail and the recording's video share the name vd-media (one element per page, only while navigating).
+  // A recording loads after its first frame, so a video that is not shown yet grows from the thumbnail once it appears.
+  const MORPH_KEY='video-descriptor:ui:morph';
+  let morphNamed=null;
+  function recordingJob(url){try{const target=new URL(url,location.href);return target.pathname==='/create'?target.searchParams.get('job'):null;}catch(_error){return null;}}
+  // The recording page rewrites ?job= to its folder after loading; the job it was opened for is kept here.
+  const openedJob=recordingJob(location.href);
+  function morphTarget(job){
+    if(!job)return null;
+    const element=location.pathname==='/create'?(openedJob===job?document.getElementById('process-video'):null)
+      :document.querySelector('.job[data-job="'+CSS.escape(job)+'"] .job-thumb');
+    const box=element?.checkVisibility()&&element.getBoundingClientRect();
+    return box&&box.width&&box.height&&box.bottom>0&&box.top<innerHeight?element:null;
+  }
+  function nameMorph(element,transition){
+    morphNamed=element;element.style.viewTransitionName='vd-media';
+    transition.finished.finally(()=>{if(morphNamed===element){element.style.viewTransitionName='';morphNamed=null;}});
+  }
+  function growFrom(element,from){
+    const to=element.getBoundingClientRect(), style=getComputedStyle(document.documentElement);
+    const value=style.getPropertyValue('--vd-duration-slow').trim(), duration=parseFloat(value)*(value.endsWith('ms')?1:1000);
+    if(!window.vdMotion.allowed()||!duration||!to.width||!to.height)return;
+    const start=`translate(${from[0]-to.left}px,${from[1]-to.top}px) scale(${from[2]/to.width},${from[3]/to.height})`;
+    element.animate([{transformOrigin:'0 0',transform:start},{transformOrigin:'0 0',transform:'none'}],{duration,easing:style.getPropertyValue('--vd-ease-standard').trim()});
+  }
+  window.addEventListener('pageswap',event=>{
+    const transition=event.viewTransition;if(!transition)return;
+    if(!window.vdMotion.allowed()){transition.skipTransition();return;}
+    const destination=event.activation?.entry?.url, here=location.pathname==='/create'?openedJob:null, there=destination&&recordingJob(destination);
+    const library=destination&&['/','/output/'].includes(new URL(destination).pathname);
+    const job=there&&!here?there:here&&library?here:null, element=morphTarget(job);
+    if(!element)return;
+    const box=element.getBoundingClientRect();
+    nameMorph(element,transition);
+    try{sessionStorage.setItem(MORPH_KEY,JSON.stringify({job,from:[box.left,box.top,box.width,box.height]}));}catch(_error){}
+  });
+  window.addEventListener('pagereveal',event=>{
+    if(morphNamed){morphNamed.style.viewTransitionName='';morphNamed=null;}
+    let saved=null;
+    try{saved=JSON.parse(sessionStorage.getItem(MORPH_KEY));sessionStorage.removeItem(MORPH_KEY);}catch(_error){}
+    const transition=event.viewTransition;if(!transition)return;
+    if(!window.vdMotion.allowed()){transition.skipTransition();return;}
+    if(!saved?.job||!Array.isArray(saved.from))return;
+    const element=morphTarget(saved.job);
+    if(element){nameMorph(element,transition);return;}
+    const deadline=performance.now()+1000;
+    const wait=()=>{const found=morphTarget(saved.job);if(found)growFrom(found,saved.from);else if(performance.now()<deadline)requestAnimationFrame(wait);};
+    requestAnimationFrame(wait);
+  });
   const KEY='video-descriptor:ui:workspace', root=document.documentElement;
   const defaults=()=>({version:1,layout:'side',panels:{video:true,transcript:true,speakers:true,translation:false,notes:false,article:false,technical:false}});
   function read(){
