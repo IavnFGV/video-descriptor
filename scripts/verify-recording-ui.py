@@ -262,6 +262,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             from active_reply_checks import run
             run(c, wait_for, workspace_ready, out)
             raise SystemExit(0)
+        if '--view-pack-only' in sys.argv:
+            from view_pack_checks import run
+            run(c, wait_for, workspace_ready, out)
+            raise SystemExit(0)
         if '--transitions-only' in sys.argv:
             from transition_checks import run
             run(c, wait_for, workspace_ready, out)

@@ -389,6 +389,13 @@
     const button = text('button', clock(time), 'vd-button vd-button--quiet vd-button--compact timestamp');
     button.type = 'button'; button.addEventListener('click', () => jump(time)); return button;
   }
+  // A reply's timestamp plays from the reply's real start: «▶» takes its place on hover and focus (CSS).
+  function playStamp(time) {
+    const button = text('button', '', 'vd-button vd-button--quiet vd-button--compact timestamp timestamp--play');
+    button.type = 'button'; button.append(text('span', clock(time), 'timestamp-time'));
+    button.setAttribute('aria-label', 'Слушать с ' + clock(time));
+    button.addEventListener('click', () => { jump(time); video.play().catch(() => {}); }); return button;
+  }
   // Replies that arrive while recognition runs rise in once. A re-render of known replies,
   // another version or the first view of a transcript shows them still.
   let shownReplies = {folder: null, keys: null};
@@ -525,8 +532,11 @@
       const tones=window.speakerTones(snapshot);
       const timeline=[...snapshot.speech.map((source,index)=>({kind:'reply',source,index})),
         ...gaps.map(gap=>({kind:'gap',gap}))].sort((a,b)=>(a.kind==='reply'?a.source.start:a.gap.start)-(b.kind==='reply'?b.source.start:b.gap.start));
+      // Paragraph mode (CSS only): a follow-up reply of the same speaker is marked, never merged or reordered.
+      let previousSpeaker = null;
       for (const entry of timeline) {
         if(entry.kind==='gap'){
+          previousSpeaker = null;
           const gap=entry.gap,row=text('div','','unresolved-interval'),heading=text('div','','reply-heading'),tools=text('div','','reply-tools');
           row.dataset.gapId=gap.id;
           const badge=text('span','Без таймкодов','vd-status');badge.dataset.tone='warning';
@@ -543,6 +553,8 @@
         const {source,index}=entry;
         const row = text('div', '', 'utterance'),heading=text('div','','reply-heading'),tools=text('div','','reply-tools');
         row.dataset.speechIndex=index;
+        if(previousSpeaker!==null&&previousSpeaker===(source.speaker||'unknown'))row.dataset.sameSpeaker='';
+        previousSpeaker=source.speaker||'unknown';
         if(arriving&&!known.has(replyKey(source))){
           // The class is dropped after one run, so showing a hidden tab again does not replay it.
           row.classList.add('reply-new');
@@ -550,7 +562,7 @@
         }
         if(tones.has(source.speaker))row.dataset.tone=tones.get(source.speaker);
         const editable=Boolean(original.edit_revision),onSave=saved=>savedSpeech(saved,snapshot.folder);
-        heading.append(stamp(source.start));
+        heading.append(playStamp(source.start));
         if(editable)heading.append(window.createSpeakerSelect(original,index,onSave,true));
         else if(source.speaker)heading.append(text('strong',snapshot.speaker_names[source.speaker]||source.speaker));
         const content=text('p',source.text,'subtitle-original');

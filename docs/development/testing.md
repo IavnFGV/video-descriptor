@@ -149,6 +149,10 @@ from reading Cyrillic UTF-8 files with the host's legacy code page.
 The route/material/workspace scenarios cover selected guarded-history cases, not all
 legacy stacks. These checks do not establish installed WebView2 or hardware acceptance.
 
+`--view-pack-only` (`scripts/view_pack_checks.py`) covers the reply timestamp play button
+(#26), the «Абзацы» / «Размер текста» view options (#28) and the return-to-current-reply button (#32)
+with a stubbed player; no real media or inference.
+
 `--view-menu-only` checks the compact View menu through real controls: video,
 participants, layout and reset. Legacy flags cannot hide materials or select the
 initial tab; reads preserve bytes. Preferences/reset/storage retain the active tab,
