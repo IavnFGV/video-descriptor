@@ -2,7 +2,7 @@
 
 `format_for_ai` is a pure function over replies and metadata: the single source of the
 format for «Скопировать для ИИ» and «Скачать для ИИ (.md)». It knows nothing about files,
-so several recordings can later be joined by calling it with merged replies.
+so a project (`lecture.py`) is exported by the same call with one section per part.
 `recording_metadata` reads the title, duration and language of one recording folder.
 
 Only the original text is exported; translations are never mixed in. Participant names
@@ -27,6 +27,11 @@ EXPLANATION = (
     'как [неразборчиво], не выдумывай.\n\n'
     'Формат: `[ЧЧ:ММ:СС] Участник: текст`. Таймкод стоит в начале абзаца; подряд идущие '
     'реплики одного участника объединены в один абзац.')
+
+SECTIONS_EXPLANATION = (
+    'Запись состоит из нескольких файлов, каждый — отдельная «Часть». Время общее для всей лекции, '
+    'если в заголовке части не сказано другое. Участники с пометкой «(часть N)» в разных частях '
+    'могут быть одним и тем же человеком.')
 
 LANGUAGES = {'ru': 'русский', 'en': 'английский', 'de': 'немецкий', 'fr': 'французский',
              'es': 'испанский', 'it': 'итальянский', 'uk': 'украинский', 'pl': 'польский',
@@ -80,10 +85,15 @@ def paragraphs(replies, speaker_names=None):
     return [(item['start'], item['label'], ' '.join(item['parts'])) for item in result]
 
 
-def format_for_ai(replies, *, title='', duration=None, language='', speaker_names=None):
-    """Markdown for a model: header, explanation and compact replies."""
+def format_for_ai(replies=(), *, title='', duration=None, language='', speaker_names=None, sections=None):
+    """Markdown for a model: header, explanation and compact replies.
+
+    `sections` [(heading, notes, replies)] replaces `replies` for a recording made of several parts:
+    paragraphs never cross a part, and the notes of a part (no transcript, unknown time) stay visible.
+    """
     names = speaker_names or {}
-    blocks = paragraphs(replies, names)
+    groups = [(heading, notes, paragraphs(rows, names)) for heading, notes, rows in sections or [('', (), replies)]]
+    blocks = [block for _, _, items in groups for block in items]
     lines = [f'# Расшифровка: {title.strip()}' if title and title.strip() else '# Расшифровка']
     facts = []
     if _number(duration) and duration > 0:
@@ -101,9 +111,14 @@ def format_for_ai(replies, *, title='', duration=None, language='', speaker_name
             for label in participants))
     if facts:
         lines += ['', *facts]
-    lines += ['', EXPLANATION, '', '## Реплики', '']
-    lines += [f'[{clock(start)}]' + (f' {label}:' if label else '') + f' {text}'
-              for start, label, text in blocks]
+    lines += ['', EXPLANATION, *(['', SECTIONS_EXPLANATION] if sections else []), '', '## Реплики', '']
+    for heading, notes, items in groups:
+        if heading:
+            lines += [f'### {heading}', '', *(f'_{note}_' for note in notes), *([''] if notes else [])]
+        lines += [f'[{clock(start)}]' + (f' {label}:' if label else '') + f' {text}'
+                  for start, label, text in items]
+        if heading and items:
+            lines.append('')
     return '\n'.join(lines).rstrip() + '\n'
 
 

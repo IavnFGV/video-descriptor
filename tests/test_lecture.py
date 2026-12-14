@@ -1,10 +1,15 @@
 import json
+import threading
 import wave
+from functools import partial
+from http.server import ThreadingHTTPServer
 
 import pytest
+import requests
 
 from video_descriptor import lecture
 from video_descriptor.projects import change
+from video_descriptor.serve import RangeRequestHandler
 from video_descriptor.speech import edit_utterance
 
 
@@ -165,3 +170,86 @@ def test_replies_that_subtitles_cannot_hold_are_counted(root):
 def test_unknown_project(root):
     with pytest.raises(ValueError, match='не найден'):
         lecture.view(root, 'x')
+
+
+@pytest.fixture
+def mixed(root):
+    """Part 1: two replies, one without an end; part 2: no transcript; part 3: after it."""
+    return project(root, recording(root, 'a', 60, [row(0, 10, 'Начало'), row(10, -1, 'Без конца')], {'SPEAKER_00': 'Анна'}),
+                   recording(root, 'b', 40, None, status='error'),
+                   recording(root, 'c', 30, [row(5, 8, 'Продолжение'), row(8, 9, 'Ответ', 'SPEAKER_01')], {'SPEAKER_00': 'Анна'}))
+
+
+def test_txt_has_common_time_and_names_the_missing_part(root, mixed):
+    text, name, _ = lecture.export(root, mixed, 'txt')
+    assert name == 'Лекция.txt'
+    assert '[00:00:10] Анна: Без конца' in text and '[00:01:45] Анна: Продолжение' in text
+    assert '[00:01:48] SPEAKER_01 (часть 3): Ответ' in text
+    assert '=== Часть 2 из 3. Запись b (с 00:01:00) ===\n[Расшифровки нет: обработка закончилась ошибкой.]' in text
+
+
+def test_subtitles_use_common_time_and_report_replies_left_out(root, mixed):
+    srt = lecture.export(root, mixed, 'srt')[0]
+    assert srt.startswith('1\n00:00:00,000 --> 00:00:10,000\nНачало\n')
+    assert '2\n00:01:45,000 --> 00:01:48,000\nПродолжение' in srt and 'Без конца' not in srt
+    vtt = lecture.export(root, mixed, 'vtt')[0]
+    assert vtt.startswith('WEBVTT\n\nNOTE\nЧасть 2: Расшифровки нет')
+    assert 'не вошедших в субтитры: 1.\n\np1-' in vtt
+    assert 'p3-s1\n00:01:45.000 --> 00:01:48.000\nПродолжение' in vtt
+    assert vtt.count('-->') == srt.count('-->') == 3
+
+
+def test_subtitles_never_place_replies_with_unknown_common_time(root):
+    ident = project(root, recording(root, 'a', None, [row(0, 1, 'Раз')]), recording(root, 'b', 2, [row(0, 1, 'Два')]))
+    vtt = lecture.export(root, ident, 'vtt')[0]
+    assert 'Раз' in vtt and 'Два' not in vtt and 'с неизвестным общим временем, не вошедших в субтитры: 1.' in vtt
+    text = lecture.export(root, ident, 'txt')[0]
+    assert 'Часть 2 из 2. Запись b (время от начала части)' in text and '[00:00:00] SPEAKER_00 (часть 2): Два' in text
+
+
+def test_ai_text_is_one_document_with_part_sections(root, mixed):
+    text = lecture.export(root, mixed, 'md')[0]
+    assert text.count('# Расшифровка: Лекция') == 1
+    assert '- Длительность: 0:02:10' in text and '- Язык: русский' in text
+    assert '- Участники: Анна, SPEAKER_01 (часть 3)' in text
+    assert '### Часть 1 из 3. Запись a (с 00:00:00)\n\n[00:00:00] Анна: Начало Без конца\n' in text
+    assert '### Часть 2 из 3. Запись b (с 00:01:00)\n\n_Расшифровки нет' in text
+    assert '[00:01:45] Анна: Продолжение' in text and '-1' not in text
+
+
+def test_ai_paragraphs_never_cross_a_part(root):
+    ident = project(root, recording(root, 'a', 2, [row(0, 2, 'Раз')], {'SPEAKER_00': 'Анна'}),
+                    recording(root, 'b', 2, [row(0, 2, 'Два')], {'SPEAKER_00': 'Анна'}))
+    text = lecture.export(root, ident, 'md')[0]
+    assert '[00:00:00] Анна: Раз\n' in text and '[00:00:02] Анна: Два\n' in text
+
+
+def test_exports_change_nothing_stored(root, mixed):
+    before = stored(root)
+    for kind in ('txt', 'srt', 'vtt', 'md'):
+        lecture.export(root, mixed, kind)
+    with pytest.raises(ValueError, match='формат'):
+        lecture.export(root, mixed, 'pdf')
+    assert stored(root) == before
+
+
+def test_http_view_and_exports(root, mixed, monkeypatch):
+    events = root / 'events.jsonl'
+    monkeypatch.setenv('VIDEO_DESCRIPTOR_EVENTS', str(events))
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(RangeRequestHandler, directory=str(root)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_port}/api/project-'
+    try:
+        value = requests.get(base + 'lecture', params={'id': mixed}, timeout=10).json()
+        assert [part['ready'] for part in value['parts']] == [True, False, True]
+        for kind in ('txt', 'srt', 'vtt', 'md'):
+            response = requests.get(base + 'export', params={'id': mixed, 'format': kind, 'download': 1}, timeout=10)
+            assert response.status_code == 200 and response.content.decode() == lecture.export(root, mixed, kind)[0]
+            assert f'lecture.{kind}' in response.headers['Content-Disposition']
+        assert 'Content-Disposition' not in requests.get(base + 'export', params={'id': mixed, 'format': 'md'}, timeout=10).headers
+        assert requests.get(base + 'lecture', params={'id': 'x'}, timeout=10).status_code == 404
+        assert requests.get(base + 'export', params={'id': mixed, 'format': 'x'}, timeout=10).status_code == 404
+        assert 'Начало' not in (events.read_text(encoding='utf-8') if events.exists() else '')
+    finally:
+        server.shutdown()
+        server.server_close()

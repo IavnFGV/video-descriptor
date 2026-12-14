@@ -11,11 +11,14 @@ import os
 import re
 from pathlib import Path
 
+from .ai_export import clock, format_for_ai
+from .docx_export import filename
 from .jobs import read_json, video_url
 from .media import probe
 from .projects import source_key
 from .projects import state as projects_state
 from .speech import editable_result, subtitle_result
+from .subtitles import plain_transcript, subrip, webvtt
 
 # Names given by the diarizer, not by the user: the same one in two parts is not the same person.
 AUTOMATIC_NAME = re.compile(r'(?:участник|speaker)[\s_-]*\d+', re.IGNORECASE)
@@ -137,7 +140,7 @@ def _part(root, item, versions):
     duration = media_duration(video) if present else None
     version, result = _transcript(root, versions, item.get('folder', ''))
     status = item.get('status') if item['available'] else 'deleted'
-    part = {'video': video, 'name': item['name'], 'filename': item['filename'], 'url': item.get('url'),
+    part = {'video': video, 'job': item.get('job', ''), 'name': item['name'], 'filename': item['filename'], 'url': item.get('url'),
             'video_url': video_url(Path(root), video) if present else None, 'duration': duration,
             'ready': result is not None, 'result': result}
     notes = []
@@ -193,3 +196,69 @@ def view(root, ident):
     return {**lecture, 'skipped': skipped_cues(lecture),
             'parts': [{**part, 'result': {key: part['result'].get(key) for key in RESULT_FIELDS} if part['ready'] else None}
                       for part in lecture['parts']]}
+
+
+def _rows(part):
+    """Replies of one part for export: common time when it is known, and participants by their lecture names."""
+    return [{**row, 'speaker': part['labels'].get(row.get('speaker'), 'unknown')}
+            for row in shifted(part['result']['segments'], part['offset'] or 0)] if part['ready'] else []
+
+
+def _heading(part, count):
+    place = f' (с {clock(part["offset"])})' if part['offset'] is not None else ' (время от начала части)'
+    return f'Часть {part["index"]} из {count}. {part["name"]}{place}'
+
+
+def _language(root, parts):
+    """Language of the lecture when every transcribed part has the same known one."""
+    values = {read_json(Path(root) / 'output' / part['result']['folder'] / 'speech.json', {}).get('language')
+              or (read_json(Path(root) / 'output/jobs' / part['job'] / 'job.json', {}).get('language') if part['job'] else '')
+              for part in parts if part['ready']}
+    return values.pop() if len(values) == 1 else ''
+
+
+def _plain(lecture):
+    count = len(lecture['parts'])
+    blocks = [lecture['title']]
+    for part in lecture['parts']:
+        blocks.append('\n'.join([f'=== {_heading(part, count)} ===', *(f'[{note}]' for note in part['notes'])]))
+        if part['ready'] and part['result']['segments']:
+            blocks.append(plain_transcript({'segments': _rows(part)}))
+    return '\n\n'.join(blocks) + '\n'
+
+
+def _cues(lecture):
+    """One track on the common timeline; cue ids stay unique because they carry the part number."""
+    return {'segments': [{**row, 'id': f'p{part["index"]}-{row.get("id", f"s{number}")}'}
+                         for part in lecture['parts'] if part['offset'] is not None
+                         for number, row in enumerate(_rows(part), 1)]}
+
+
+def _vtt(lecture):
+    skipped = skipped_cues(lecture)
+    notes = [f'Часть {part["index"]}: {part["notes"][0]}' for part in lecture['parts'] if not part['ready']]
+    if skipped['without_end']:
+        notes.append(f'Реплик без времени конца, не вошедших в субтитры: {skipped["without_end"]}.')
+    if skipped['unplaced']:
+        notes.append(f'Реплик с неизвестным общим временем, не вошедших в субтитры: {skipped["unplaced"]}.')
+    body = webvtt(_cues(lecture))
+    return body.replace('WEBVTT\n', 'WEBVTT\n\nNOTE\n' + '\n'.join(notes) + '\n', 1) if notes else body
+
+
+def export(root, ident, kind):
+    """(text, file name, MIME type) of the whole lecture as txt, srt, vtt or md (text for a large model)."""
+    if kind not in {'txt', 'srt', 'vtt', 'md'}:
+        raise ValueError('Выберите формат TXT, SRT, VTT или MD')
+    lecture = load(root, ident)
+    if kind == 'txt':
+        text, mime = _plain(lecture), 'text/plain'
+    elif kind == 'srt':
+        text, mime = subrip(_cues(lecture)), 'application/x-subrip'
+    elif kind == 'vtt':
+        text, mime = _vtt(lecture), 'text/vtt'
+    else:
+        count = len(lecture['parts'])
+        sections = [(_heading(part, count), part['notes'], _rows(part)) for part in lecture['parts']]
+        text, mime = format_for_ai(title=lecture['title'], duration=lecture['duration'], sections=sections,
+                                   language=_language(root, lecture['parts']) or ''), 'text/markdown'
+    return text, filename(lecture['title']).removesuffix('.docx') + '.' + kind, mime

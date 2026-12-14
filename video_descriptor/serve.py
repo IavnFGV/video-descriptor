@@ -131,6 +131,22 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def export_project(self, root, params):
+        from .lecture import export
+
+        kind = params.get('format', [''])[0]
+        text, name, mime = export(root, params.get('id', [''])[0], kind)
+        body = text.encode()
+        record('export', stage='project', format=kind)
+        self.send_response(200)
+        self.send_header('Content-Type', mime + '; charset=utf-8')
+        if params.get('download'):
+            self.send_header('Content-Disposition', f"attachment; filename=lecture.{kind}; filename*=UTF-8''{quote(name, safe='')}")
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         path = urlsplit(self.path).path
         root = Path(self.directory).resolve()
@@ -244,6 +260,11 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                 if path == "/api/projects":
                     from .projects import state as project_state
                     return self.json_response(200, project_state(root))
+                if path == "/api/project-lecture":
+                    from .lecture import view
+                    return self.json_response(200, view(root, params.get("id", [""])[0]))
+                if path == "/api/project-export":
+                    return self.export_project(root, params)
                 if path == "/api/thumbnail":
                     from .thumbnails import thumbnail
                     image = thumbnail(root, params.get("job", [""])[0])
