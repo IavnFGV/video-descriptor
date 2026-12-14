@@ -172,6 +172,27 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                 if path == "/api/prompts":
                     from .prompt_settings import public
                     return self.json_response(200, public(root))
+                if path == "/api/transcript-ai":
+                    from .ai_export import format_for_ai, recording_metadata
+                    from .speech import editable_result, subtitle_result
+                    name = params.get("folder", [""])[0]
+                    if not name or Path(name).name != name:
+                        raise ValueError("Неизвестная папка")
+                    folder = (root / "output" / name).resolve()
+                    folder.relative_to(root / "output")
+                    result = editable_result(folder, subtitle_result(folder))
+                    body = format_for_ai(result['segments'], speaker_names=result.get('speaker_names'),
+                                         **recording_metadata(folder)).encode()
+                    record('export', stage='speech', format='md')
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/markdown; charset=utf-8")
+                    if params.get("download"):
+                        self.send_header("Content-Disposition", 'attachment; filename="transcript-for-ai.md"')
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 if path in ("/api/subtitles", "/api/transcript-text"):
                     from .speech import editable_result, subtitle_result
                     from .subtitles import subrip, webvtt

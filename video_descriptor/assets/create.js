@@ -562,7 +562,7 @@
       }
       $('video-clock').textContent = clock(snapshot.position);
     }
-    for (const [id, url] of [['download-transcript', snapshot.subtitle_url ? '/api/transcript-text?' + new URLSearchParams({folder: snapshot.folder}) : null], ['download-subtitles', snapshot.subtitle_url], ['download-translation', snapshot.translation_url]]) { $(id).hidden = !url; if (url) $(id).href = url; }
+    for (const [id, url] of [['download-transcript', snapshot.subtitle_url ? '/api/transcript-text?' + new URLSearchParams({folder: snapshot.folder}) : null], ['download-ai', snapshot.subtitle_url ? '/api/transcript-ai?' + new URLSearchParams({folder: snapshot.folder, download: '1'}) : null], ['download-subtitles', snapshot.subtitle_url], ['download-translation', snapshot.translation_url]]) { $(id).hidden = !url; if (url) $(id).href = url; }
     for(const [id,language,available] of [['download-srt','original',snapshot.subtitle_url],['download-ru-srt','ru',snapshot.translation_url]]){
       $(id).hidden=!available;
       if(available)$(id).href='/api/subtitles?'+new URLSearchParams({folder:snapshot.folder,language,format:'srt'});

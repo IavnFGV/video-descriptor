@@ -579,6 +579,10 @@ GPU-диаризация, clean-machine installer, desktop shell и перено
 `windows-app/app.py` → существующий `RangeRequestHandler`, порт 8780/loopback.
 Новый стартовый UI использует те же `/api/upload`, `/api/speech`, `/api/retry`,
 `/api/speech-edit`, `/api/subtitles` и не вводит второй конвейер распознавания.
+`GET /api/transcript-ai?folder=` (с `download=1` — как вложение `.md`) отдаёт расшифровку для вставки
+в большую модель: текст собирает чистая функция `video_descriptor/ai_export.format_for_ai`, это
+единственный источник формата для «Скопировать для ИИ» и «Скачать для ИИ (.md)»; только оригинал,
+с ручными правками и именами участников; запрос записывается как `export`, формат `md`, без текста.
 `/health` возвращает app/version/instance/workspace; `/api/doctor` проверяет зависимости
 и внешние сервисы без загрузки моделей. Для управляемого NPU-старта и остановки UI —
 `POST /api/native/start-npu` и `/api/native/stop` с instance header и same-origin проверкой.
