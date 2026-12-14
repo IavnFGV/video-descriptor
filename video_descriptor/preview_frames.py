@@ -133,7 +133,7 @@ def _generate(key: str, target: Path, video: Path, source: list[int]) -> None:
 def _source_video(root: Path, folder: str) -> Path | None:
     manifest = read_json(root / "output" / folder / "manifest.json", {})
     name = manifest.get("video") if isinstance(manifest, dict) else None
-    return Path(name) if isinstance(name, str) and name else None
+    return root / name if isinstance(name, str) and name else None  # an absolute path stays absolute
 
 
 def status(root: Path, folder: str) -> dict:
