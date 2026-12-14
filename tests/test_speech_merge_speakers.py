@@ -77,8 +77,9 @@ def test_merge_with_unknown_end_survives_report_refresh(merge):
     root, folder, initial = merge
     write_json(folder / 'manifest.json', {'video': str(root / 'data' / 'v.mp4')})
     write_json(folder / 'notes.json', {'notes': [], 'sections': []})
-    # Make the saved overlay carry the genuine end=-1 row; the report model cannot hold it.
+    # The saved overlay carries the genuine end=-1 row into the report.
     write_json(folder / 'transcript-edits.json', {'segments': initial['segments'], 'translations': {}})
     state = editable_result(folder, subtitle_result(folder))
     merged = do_merge(root, state)
     assert merged['segments'][1]['end'] == -1 and merged['hidden_speakers'] == ['two']
+    assert 'конец не определён' in (folder / 'report.html').read_text(encoding='utf-8')

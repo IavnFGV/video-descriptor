@@ -564,7 +564,7 @@ Baseline `9ffa842`. `baseline.json` содержит SHA256 исходников
 | ollama-refresh / ollama-form | :40–:45, :147–:148 → GET/POST `/api/setup/ollama` `{model,task}` | только установленная модель; translation и notes назначения; не обещать проверенную генерацию |
 | gemini-form / gemini-check | POST `/api/setup/gemini` | save `{api_key,model,gemini_consent}` или `{check:true}`; пустой ключ сохраняет прежний, введённый очищается; check запрашивает список моделей без данных записи |
 | srt/vtt/txt/ru-srt/editor/open-report | :100–:106 | оригинал/ru + format; encoded folder; downloads после job+result done; report redirect сохраняется |
-| динамический time / edit | :109–:110 → `editSpeechReply(result,index,video,onSave)` | index и segment.id не смешивать; onSave перерисовывает сохранённый ответ |
+| динамический time / edit | :109–:110 → `editSpeechReply(result,index,video,onSave)` | index и segment.id не смешивать; onSave перерисовывает сохранённый ответ. У реплики с `end=-1` поле конца пустое и необязательное: пустое поле отправляет `end:-1` с прежним `start`, введённый конец проверяется как обычно; «Разделить по курсору» скрыто до сохранения конца |
 
 Запросы setup/prepare/stop/native postprocess сохраняют `X-App-Instance`, полученный `/health`. JSON и raw upload имеют разные Content-Type. Промежуточные ошибки API содержат `error`, не 200 fake success. Refresh/readiness polling не должны стирать фокус и ввод.
 

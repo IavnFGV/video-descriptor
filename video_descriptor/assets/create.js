@@ -295,7 +295,7 @@
           for (const source of sources) {
             const row = text('div', '', 'request-source');
             row.append(text('strong', (String(source.id || '').startsWith('f') ? 'Кадр / OCR' : 'Речь') +
-              ' · ' + source.id + ' · ' + clock(source.start) + '–' + clock(source.end)));
+              ' · ' + source.id + ' · ' + clock(source.start) + (source.end >= 0 ? '–' + clock(source.end) : ' · конец не определён')));
             row.append(text('p', source.text || 'Текст не передан: см. прикреплённое изображение.'));
             material.append(row);
           }

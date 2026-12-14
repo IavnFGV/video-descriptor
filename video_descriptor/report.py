@@ -80,6 +80,11 @@ def clock(seconds: float) -> str:
     return f"{value // 3600:02d}:{value // 60 % 60:02d}:{value % 60:02d}"
 
 
+def end_label(end: float) -> str:
+    """Closing part of an interval label; a missing end is named, never replaced by a time."""
+    return f"–{clock(end)}" if end >= 0 else " – конец не определён"
+
+
 def source_details(evidence: list[Source]) -> str:
     details = []
     for source in evidence:
@@ -135,7 +140,7 @@ def render(folder: Path, video: Path, sources: list[Source], notes: list[Note],
                         ("ru.vtt", translations)]:
         cues = ["WEBVTT", ""]
         for index, source in enumerate(speech):
-            if source.id in texts and texts[source.id].strip() and source.end > source.start:
+            if source.id in texts and texts[source.id].strip():
                 # Escape VTT markup while preserving the recognized words.
                 text = html.escape(texts[source.id]).replace("\n\n", "\n")
                 end = source.end
@@ -144,6 +149,13 @@ def render(folder: Path, video: Path, sources: list[Source], notes: list[Note],
                         if following.id not in texts or texts[following.id].strip():
                             break
                         end = max(end, following.end)
+                if end < 0:
+                    # A cue needs an end; a comment keeps the reply in the file without inventing one.
+                    comment = "\n".join(line for line in text.splitlines() if line.strip())
+                    cues.extend([f"NOTE {vtt_time(source.start)} конец не определён\n{comment}", ""])
+                    continue
+                if end <= source.start:
+                    continue
                 cues.extend([source.id,
                              f"{vtt_time(source.start)} --> {vtt_time(end)}", text, ""])
         (folder / name).write_text("\n".join(cues), encoding="utf-8")
@@ -158,13 +170,17 @@ def render(folder: Path, video: Path, sources: list[Source], notes: list[Note],
         for chapter in chapters:
             label = html.escape(chapter.kind)
             display_title = chapter.quiz.question if chapter.quiz else chapter.title
-            time_range = f"{clock(chapter.start)}–{clock(chapter.end)}"
+            time_range = clock(chapter.start) + end_label(chapter.end)
             navigation.append(
-                f'<li data-start="{chapter.start}" data-end="{chapter.end}">'
+                f'<li data-start="{chapter.start}"'
+                + (f' data-end="{chapter.end}">' if chapter.end >= 0 else '>') +
                 f'<button class="vd-button vd-button--quiet vd-button--compact" data-time="{chapter.start}">{time_range}</button> '
                 f'<span class="kind">{label}</span> {html.escape(display_title)}</li>'
             )
-            markdown.extend([f"### [{time_range}] {display_title} ({chapter.kind})", "",
+            # The editor links a heading by its [time] or [time–time] prefix, so a missing end goes below it.
+            heading = time_range if chapter.end >= 0 else clock(chapter.start)
+            markdown.extend([f"### [{heading}] {display_title} ({chapter.kind})", "",
+                             *([] if chapter.end >= 0 else ["Конец раздела не определён.", ""]),
                              *[f"- {item}" for item in chapter.items], ""])
             body = ""
             if chapter.visual_evidence:
@@ -249,7 +265,7 @@ def render(folder: Path, video: Path, sources: list[Source], notes: list[Note],
         for error in errors:
             page += (f'<li>Блок {error["block"]}/{error["total_blocks"]}: '
                      f'<button class="vd-button vd-button--quiet vd-button--compact" data-time="{error["start"]}">{clock(error["start"])}</button>'
-                     f'–{clock(error["end"])} — {html.escape(error["error"])}</li>')
+                     f'{end_label(error["end"])} — {html.escape(error["error"])}</li>')
         page += '</ul><p>Подробности и запросы сохранены в папке результата.</p></section>'
     page += '<div class="workspace"><aside class="watch-pane">'
     page += f'<div class="player"><video id="video" controls preload="metadata" src="{video_url}">'
@@ -267,6 +283,11 @@ def render(folder: Path, video: Path, sources: list[Source], notes: list[Note],
                      f'{len(unresolved)} участк(ов) без корректных таймкодов. '
                      'Их текст не распознан и не участвует в конспекте; '
                      'нажмите «✎», чтобы вписать его вручную.</p>')
+        open_ended = sum(source.end < 0 for source in speech)
+        if open_ended:
+            page += ('<p class="open-end-note">Реплик, у которых модель не определила конец: '
+                     f'{open_ended}. Они отмечены в расшифровке; в файле субтитров они сохранены '
+                     'как комментарии.</p>')
         page += '<div class="transcript" id="transcript">'
         # Unresolved intervals keep their place in the recording between recognized replies.
         timeline = sorted([{'start': source.start, 'end': source.end, 'source': source} for source in speech]
@@ -283,12 +304,15 @@ def render(folder: Path, video: Path, sources: list[Source], notes: list[Note],
                          f'<p class="unresolved-note">{html.escape(gap["note"])}</p></div>')
                 continue
             source = item['source']
-            page += (f'<div class="utterance" data-start="{source.start}" data-end="{source.end}">'
+            page += (f'<div class="utterance" data-start="{source.start}"'
+                     + (f' data-end="{source.end}">' if source.end >= 0 else '>') +
                      f'<button class="vd-button vd-button--quiet vd-button--compact" data-time="{source.start}">{clock(source.start)}</button>')
             page += f'<button class="vd-button vd-button--quiet vd-button--compact edit-reply" data-edit-subtitle="{html.escape(source.id, quote=True)}" title="Редактировать реплику" aria-label="Редактировать реплику {clock(source.start)}">✎</button>'
             speaker = speakers.get((source.start, source.end))
             if speaker:
                 page += f'<strong> · {html.escape(speaker_names.get(speaker) or speaker)}</strong>'
+            if source.end < 0:
+                page += '<span class="open-end"> · конец не определён</span>'
             page += f'<p class="subtitle-original">{html.escape(source.text)}</p>'
             page += '</div>'
         page += '</div></section>'
@@ -332,7 +356,8 @@ function sync(){
   while(low<=high){const mid=(low+high)>>1;
     if(Number(rows[mid].dataset.start)<=time){index=mid;low=mid+1;}else high=mid-1;
   }
-  const next=index>=0&&time<Number(rows[index].dataset.end)?rows[index]:null;
+  // Without data-end the reply has no known end: it stays current until the next one starts.
+  const next=index>=0&&(rows[index].dataset.end===undefined||time<Number(rows[index].dataset.end))?rows[index]:null;
   if(next!==active){
     if(active)active.classList.remove('active');
     active=next;caption.replaceChildren();

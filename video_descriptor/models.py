@@ -1,12 +1,41 @@
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+
+# The recognizer gave no end for the reply. This is missing timing, never a position in the recording.
+UNKNOWN_END = -1
+
+
+def _known_or_missing(value: float) -> float:
+    if value != UNKNOWN_END and not value >= 0:
+        raise ValueError("Конец должен быть неотрицательным или -1, если он не определён")
+    return value
+
+
+End = Annotated[float, AfterValidator(_known_or_missing)]
 
 
 class Source(BaseModel):
     id: str
     start: float = Field(ge=0)
-    end: float = Field(ge=0)
+    end: End
     text: str
     image: str | None = None
+
+    def evidence(self) -> dict:
+        """Fields for a model request; a missing end is left out, not sent as a time."""
+        return self.model_dump(exclude={"image"} if self.end >= 0 else {"image", "end"})
+
+
+def span_end(sources) -> float:
+    """Latest real end, or UNKNOWN_END when a reply without an end starts at or after it."""
+    end = max((source.end for source in sources if source.end >= 0), default=UNKNOWN_END)
+    return UNKNOWN_END if any(source.end < 0 and source.start >= end for source in sources) else end
+
+
+def span_label(start: float, end: float) -> str:
+    """Progress text for an interval in seconds."""
+    return f"{start:.0f}–{end:.0f} сек" if end >= 0 else f"с {start:.0f} сек, конец не определён"
 
 
 class Note(BaseModel):
@@ -50,7 +79,7 @@ class VideoSection(BaseModel):
 
 class Chapter(VideoSection):
     start: float = Field(ge=0)
-    end: float = Field(ge=0)
+    end: End
 
 
 class Notes(BaseModel):

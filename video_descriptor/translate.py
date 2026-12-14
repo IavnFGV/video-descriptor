@@ -14,7 +14,7 @@ from .chapters import build_chapters
 from .gemini import GeminiServiceError
 from .jobs import read_json
 from .local_tokens import load_counter
-from .models import Chapter, Notes, Source
+from .models import Chapter, Notes, Source, span_end, span_label
 from .notes import chat_json, group_sources
 from .progress import ProgressLog, update_status
 from .report import render
@@ -48,7 +48,7 @@ def translation_plan(groups, model, provider, mode):
     return {'version': 1, 'model': model, 'provider': provider, 'mode': mode,
             'blocks': [{'block': index, 'source_ids': [source.id for source in group],
                         'start': min(source.start for source in group),
-                        'end': max(source.end for source in group)}
+                        'end': span_end(group)}
                        for index, group in enumerate(groups, 1)]}
 
 
@@ -180,8 +180,7 @@ def main():
                 log.reset_request()
                 log.update(model=active_model, provider=settings["provider"], estimated_usd=None)
                 update_status(log, chunk=f"{index}/{len(groups)}",
-                              span=f"{min(s.start for s in group):.0f}–"
-                                   f"{max(s.end for s in group):.0f} сек",
+                              span=span_label(min(s.start for s in group), span_end(group)),
                               sources=f"речь {len(group)}, кадры 0", task="перевод",
                               phase="translation", completed=index - 1, total=len(groups))
                 key = hashlib.sha256(json.dumps(

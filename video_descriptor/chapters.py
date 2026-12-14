@@ -1,4 +1,4 @@
-from .models import Chapter, Source, VideoSection
+from .models import UNKNOWN_END, Chapter, Source, VideoSection, span_end
 
 
 def build_chapters(sections: list[VideoSection], sources: list[Source]) -> list[Chapter]:
@@ -12,7 +12,7 @@ def build_chapters(sections: list[VideoSection], sources: list[Source]) -> list[
         evidence = [by_id[key] for key in section.source_ids]
         chapters.append(Chapter(
             **section.model_dump(), start=min(source.start for source in evidence),
-            end=max(source.end for source in evidence),
+            end=span_end(evidence),
         ))
     chapters.sort(key=lambda chapter: (chapter.start, chapter.end))
     merged = []
@@ -26,7 +26,8 @@ def build_chapters(sections: list[VideoSection], sources: list[Source]) -> list[
         # A question and its revealed answer can have a voting pause between them.
         if merged and (same_quiz or (same_section and chapter.start <= merged[-1].end)):
             previous = merged[-1]
-            previous.end = max(previous.end, chapter.end)
+            previous.end = (UNKNOWN_END if chapter.end < 0 and chapter.start >= previous.end
+                            else max(previous.end, chapter.end))
             previous.source_ids = list(dict.fromkeys(previous.source_ids + chapter.source_ids))
             previous.items = list(dict.fromkeys(previous.items + chapter.items))
             if same_quiz:

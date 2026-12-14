@@ -16,7 +16,7 @@ from .chapters import build_chapters
 from .chunks import merge_short_groups, slide_groups
 from .context import LectureContext
 from .media import extract_audio, extract_frames, probe, transcribe
-from .models import Notes, Source
+from .models import Notes, Source, span_end, span_label
 from .notes import (
     CONTEXT_PROMPT,
     FILTER_PROMPT,
@@ -334,8 +334,7 @@ def main() -> int:
                             save(folder / f"context-input-{block_key}-{index:04d}.json", history)
                     log.reset_request()
                     update_status(log, chunk=f"{index}/{len(groups)}",
-                                  span=f"{min(s.start for s in group):.0f}–"
-                                       f"{max(s.end for s in group):.0f} сек",
+                                  span=span_label(min(s.start for s in group), span_end(group)),
                                   sources=f"речь {sum(not s.image for s in group)}, "
                                           f"кадры {sum(bool(s.image) for s in group)}")
                     if chunk_plan:
@@ -414,7 +413,7 @@ def main() -> int:
                             log.lecture_context.failed()
                         failures[index] = {"block": index, "total_blocks": len(groups),
                                            "start": chunk_plan[index - 1]["start"] if chunk_plan else min(s.start for s in group),
-                                           "end": chunk_plan[index - 1]["end"] if chunk_plan else max(s.end for s in group),
+                                           "end": chunk_plan[index - 1]["end"] if chunk_plan else span_end(group),
                                            "source_ids": [s.id for s in group],
                                            "error": str(exc), "status": log.snapshot()}
                         log(f"БЛОК {index}/{len(groups)} ПРОПУЩЕН: {exc}; переходим к следующему")
