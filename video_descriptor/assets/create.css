@@ -531,7 +531,7 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 .export-menu .export-label{display:none}
 .export-menu .vd-menu-list{right:0;left:auto}
 .recording-workspace #source-coverage-notice{margin:0 0 var(--vd-space-2);font-size:var(--vd-label);color:var(--vd-muted)}
-.recording-workspace #transcript-disclosure{margin:0}
+.recording-workspace #transcript-disclosure{margin:0;display:flow-root}
 .recording-workspace #transcript-disclosure>summary{float:left;min-height:var(--vd-compact-height);margin:0 var(--vd-space-3) 0 0;color:var(--vd-muted);font-size:var(--vd-label);font-weight:var(--vd-normal)}
 .recording-workspace #transcript-disclosure .card-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .recording-workspace .subtitle-tools{display:flex;align-items:center;gap:var(--vd-space-1);flex-wrap:wrap;margin:0 0 var(--vd-space-2)}
