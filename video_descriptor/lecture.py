@@ -9,6 +9,7 @@ parts are unknown too (`offset` is None) and their replies keep the time of thei
 import math
 import os
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from .ai_export import clock, format_for_ai
@@ -28,9 +29,6 @@ STATUS = {'deleted': 'запись удалена из списка записе
           'running': 'запись обрабатывается', 'error': 'обработка закончилась ошибкой',
           'unprocessed': 'запись ещё не обработана'}
 
-_durations = {}
-
-
 def _number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
@@ -39,15 +37,15 @@ def media_duration(path):
     """Length of the media file in seconds, or None when the file or its length is unavailable."""
     try:
         stat = os.stat(path)
-        key = (str(path), stat.st_size, stat.st_mtime_ns)
-        if key not in _durations:
-            value = float(probe(Path(path))['format']['duration'])
-            if not math.isfinite(value) or value <= 0:
-                return None
-            _durations[key] = value
-        return _durations[key]
+        return _cached_duration(str(path), stat.st_size, stat.st_mtime_ns)
     except Exception:  # noqa: BLE001 — every decoder failure means the same: the length is unknown.
         return None
+
+
+@lru_cache(maxsize=512)
+def _cached_duration(path, _size, _mtime):
+    value = float(probe(Path(path))['format']['duration'])
+    return value if math.isfinite(value) and value > 0 else None
 
 
 def with_offsets(parts):
@@ -80,7 +78,7 @@ def speaker_labels(result, index):
     for speaker in {row.get('speaker') for row in result['segments']} | set(names):
         if not speaker or speaker == 'unknown':
             continue
-        name = ' '.join(str(names.get(speaker) or '').split())
+        name = str(names.get(speaker) or '').strip()
         given = name and name != speaker and not AUTOMATIC_NAME.fullmatch(name)
         labels[speaker] = name if given else f'{name or speaker} (часть {index})'
     return labels

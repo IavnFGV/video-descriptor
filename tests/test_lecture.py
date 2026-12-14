@@ -120,13 +120,15 @@ def test_unprocessed_and_deleted_parts_stay_visible_and_keep_the_timeline(root):
 
 
 def test_participants_join_only_by_a_name_typed_by_the_user(root):
-    names = {'SPEAKER_00': 'Анна', 'SPEAKER_01': 'Участник 2', 'SPEAKER_02': ''}
+    names = {'SPEAKER_00': 'Анна', 'SPEAKER_01': 'Участник 2', 'SPEAKER_02': '', 'SPEAKER_03': 'Анна  Мария'}
     rows = [row(i, i + 1, 'Текст', speaker) for i, speaker in enumerate([*names, 'unknown'])]
-    ident = project(root, recording(root, 'a', 5, rows, names), recording(root, 'b', 5, rows, {**names, 'SPEAKER_00': ' Анна '}))
+    ident = project(root, recording(root, 'a', 5, rows, names),
+                    recording(root, 'b', 5, rows, {**names, 'SPEAKER_00': ' Анна ', 'SPEAKER_03': 'Анна Мария'}))
     first, second = (part['labels'] for part in lecture.view(root, ident)['parts'])
     assert first['SPEAKER_00'] == second['SPEAKER_00'] == 'Анна'
     assert first['SPEAKER_01'] == 'Участник 2 (часть 1)' and second['SPEAKER_01'] == 'Участник 2 (часть 2)'
     assert first['SPEAKER_02'] == 'SPEAKER_02 (часть 1)' and 'unknown' not in first
+    assert first['SPEAKER_03'] == 'Анна  Мария' and second['SPEAKER_03'] == 'Анна Мария'
 
 
 def test_transcript_is_the_one_the_recording_page_opens(root):
@@ -238,18 +240,33 @@ def test_http_view_and_exports(root, mixed, monkeypatch):
     monkeypatch.setenv('VIDEO_DESCRIPTOR_EVENTS', str(events))
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(RangeRequestHandler, directory=str(root)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f'http://127.0.0.1:{server.server_port}/api/project-'
+    base = f'http://127.0.0.1:{server.server_port}'
     try:
-        value = requests.get(base + 'lecture', params={'id': mixed}, timeout=10).json()
+        page = requests.get(base + '/project', params={'id': mixed}, timeout=10)
+        assert page.ok and '/studio-assets/project-lecture.js' in page.content.decode()
+        assert requests.get(base + '/studio-assets/project-lecture.js', timeout=10).ok
+        value = requests.get(base + '/api/project-lecture', params={'id': mixed}, timeout=10).json()
         assert [part['ready'] for part in value['parts']] == [True, False, True]
         for kind in ('txt', 'srt', 'vtt', 'md'):
-            response = requests.get(base + 'export', params={'id': mixed, 'format': kind, 'download': 1}, timeout=10)
+            response = requests.get(base + '/api/project-export', params={'id': mixed, 'format': kind, 'download': 1}, timeout=10)
             assert response.status_code == 200 and response.content.decode() == lecture.export(root, mixed, kind)[0]
             assert f'lecture.{kind}' in response.headers['Content-Disposition']
-        assert 'Content-Disposition' not in requests.get(base + 'export', params={'id': mixed, 'format': 'md'}, timeout=10).headers
-        assert requests.get(base + 'lecture', params={'id': 'x'}, timeout=10).status_code == 404
-        assert requests.get(base + 'export', params={'id': mixed, 'format': 'x'}, timeout=10).status_code == 404
-        assert 'Начало' not in (events.read_text(encoding='utf-8') if events.exists() else '')
+        export = base + '/api/project-export'
+        assert 'Content-Disposition' not in requests.get(export, params={'id': mixed, 'format': 'md'}, timeout=10).headers
+        assert requests.get(base + '/api/project-lecture', params={'id': 'x'}, timeout=10).status_code == 404
+        assert requests.get(export, params={'id': mixed, 'format': 'x'}, timeout=10).status_code == 404
+        part = value['parts'][0]['result']
+        payload = {'folder': part['folder'], 'index': 1, 'revision': part['edit_revision'],
+                   'action': 'edit', 'text': 'Правка через HTTP', 'speaker': 'SPEAKER_00'}
+        saved = requests.post(base + '/api/speech-edit', json=payload, timeout=10)
+        assert saved.ok and saved.json()['segments'][1] == row(10, -1, 'Правка через HTTP')
+        stale = requests.post(base + '/api/speech-edit', json={**payload, 'text': 'Устаревшая правка'}, timeout=10)
+        assert stale.status_code == 400 and 'Реплики изменились' in stale.json()['error']
+        assert '[00:00:10] Анна: Правка через HTTP' in requests.get(
+            export, params={'id': mixed, 'format': 'txt'}, timeout=10).content.decode()
+        journal = events.read_text(encoding='utf-8')
+        assert 'transcript_edited' in journal
+        assert all(text not in journal for text in ('Начало', 'Правка через HTTP', 'Устаревшая правка'))
     finally:
         server.shutdown()
         server.server_close()

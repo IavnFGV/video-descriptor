@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   let ident = params.get('id') || '', data = null, busy = false;
+  let lectureSelected = params.get('view') === 'lecture';
 
   function duration(seconds) {
     if (!(seconds > 0)) return '';
@@ -66,9 +67,9 @@
 
   function render() {
     const current = project();
+    renderView();
     $('project-create').hidden = !!ident;
     $('project-actions').hidden = !current;
-    $('project-parts').hidden = !current || !current.parts.length;
     $('project-empty').hidden = !current || !!current.parts.length;
     if (!ident) {
       $('project-title').textContent = 'Новый проект';
@@ -84,7 +85,6 @@
     }
     $('project-title').textContent = current.title;
     document.title = current.title + ' · Video Descriptor';
-    $('project-summary').textContent = ['Проект', partsLabel(current.parts.length), duration(current.duration)].filter(Boolean).join(' · ');
     const focused = document.activeElement?.dataset?.focusKey;
     const rows = current.parts.map((part, index) => {
       const row = document.createElement('li'); row.className = 'record-row project-part';
@@ -128,6 +128,38 @@
       (target && !target.disabled ? target : $('project-parts').querySelector('[data-focus-key^="open:"]'))?.focus();
     }
   }
+
+  function renderView() {
+    const current = project(), hasParts = Boolean(current?.parts.length);
+    const showLecture = hasParts && lectureSelected;
+    $('project-view').hidden = !hasParts;
+    $('project-parts-view').setAttribute('aria-pressed', String(!showLecture));
+    $('project-lecture-view').setAttribute('aria-pressed', String(showLecture));
+    $('project-parts').hidden = !hasParts || showLecture;
+    if (current) $('project-summary').textContent = ['Проект', partsLabel(current.parts.length),
+      showLecture ? '' : duration(current.duration)].filter(Boolean).join(' · ');
+    window.vdProjectLecture.update(hasParts ? current.id : '', data?.revision, showLecture);
+  }
+
+  function chooseView(lecture) {
+    lectureSelected = lecture;
+    const url = new URL(location.href);
+    if (lecture) url.searchParams.set('view', 'lecture');
+    else url.searchParams.delete('view');
+    history.replaceState(history.state, '', url);
+    renderView();
+  }
+
+  $('project-parts-view').onclick = () => chooseView(false);
+  $('project-lecture-view').onclick = () => chooseView(true);
+  document.addEventListener('keydown', event => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.isComposing
+        || (event.code !== 'KeyF' && event.key.toLowerCase() !== 'f')
+        || !project()?.parts.length || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    if (!lectureSelected) chooseView(true);
+    window.vdProjectLecture.focusSearch();
+  });
 
   async function reorder(from, to, focusKey) {
     const videos = project().parts.map(part => part.video);
