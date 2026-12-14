@@ -16,7 +16,7 @@ import requests
 from .action_history import record
 from .jobs import jobs_dir, read_json, write_json
 from .local_tokens import byte_bound, load_counter
-from .models import Chapter, Note, Notes, Source, VideoSection
+from .models import Chapter, Note, Notes, Source, VideoSection, span_end
 from .ollama_connection import base_url as ollama_base_url
 from .progress import ProgressLog, update_status
 from .report import render
@@ -217,7 +217,7 @@ def group_material(lines, frames, folder, config, capacity, count=input_bound):
         from .chunks import slide_groups
         from .vision import frame_changes
         sources = [Source.model_validate(frame) for frame in frames]
-        _, plan = slide_groups(sources, lines[0]['start'], max(row['end'] for row in lines),
+        _, plan = slide_groups(sources, lines[0]['start'], max(max(row['start'], row['end']) for row in lines),
                                frame_changes(sources, folder), config['max_chunk_seconds'],
                                config['max_chunk_chars'])
         boundaries = {row['start'] for row in plan[1:]}
@@ -600,7 +600,7 @@ def parsed_notes(markdown, sources):
     outline, body = markdown.split('## Конспект', 1)
     allowed = {int(source.start) for source in sources}
     notes, sections, chapters = [], [], []
-    end = max(source.end for source in sources)
+    end = span_end(sources)
     for content, is_outline in [(outline, True), (body, False)]:
         matches = list(heading.finditer(content))
         if not matches:
@@ -620,7 +620,8 @@ def parsed_notes(markdown, sources):
                 section = VideoSection(kind='тема', title=match[4].strip(), items=[], source_ids=references)
                 sections.append(section)
                 next_time = (int(matches[index+1][1]) * 3600 + int(matches[index+1][2]) * 60 + int(matches[index+1][3])) if index + 1 < len(matches) else end
-                chapters.append(Chapter(**section.model_dump(), start=seconds, end=max(seconds, next_time)))
+                chapters.append(Chapter(**section.model_dump(), start=seconds,
+                                        end=max(seconds, next_time) if next_time >= 0 else next_time))
             else:
                 notes.append(Note(title=match[4].strip(), explanation=explanation, steps=[],
                                   limitations=[], source_ids=references))

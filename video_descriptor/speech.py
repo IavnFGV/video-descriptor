@@ -79,16 +79,12 @@ def write_edits(folder, segments, translations, hidden=None):
     write_json(folder / 'transcript-edits.json', payload)
 
 
-def refresh_reports_tolerant(folder):
-    """Rebuild file reports after a save; a reply without a real end (end=-1) cannot enter a report source."""
+def refresh_saved_reports(folder):
+    """Rebuild file reports after a save, when the recording has a manifest and notes."""
     if not ((folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file()):
         return
     from .translate import refresh_reports
-    try:
-        refresh_reports(folder)
-    except ValueError:
-        # The saved participants and text stay; the report is rebuilt by the next save of a complete transcript.
-        record('report_refresh_skipped', folder=folder, stage='speech', status='error', reason='unknown_end')
+    refresh_reports(folder)
 
 
 def subtitle_result(folder):
@@ -143,7 +139,7 @@ def edit_utterance(root, value):
                                        or any(item not in known or item == 'unknown' for item in hidden)):
                 raise ValueError('Некорректный список объединённых участников')
             write_edits(folder, rows, translations, hidden)
-            refresh_reports_tolerant(folder)
+            refresh_saved_reports(folder)
             return editable_result(folder, original)
         if value.get('action') == 'merge_speakers':
             # Every reply of `source` moves to `target`; ids, times, text and translations stay untouched.
@@ -162,7 +158,7 @@ def edit_utterance(root, value):
             if target in hidden:
                 hidden.remove(target)
             write_edits(folder, segments, translations, hidden)
-            refresh_reports_tolerant(folder)
+            refresh_saved_reports(folder)
             return editable_result(folder, original)
         if value.get('action') == 'replace':
             # Find and replace: new text for several replies in one write (one undo step).
@@ -182,9 +178,7 @@ def edit_utterance(root, value):
                 segments[index] = {**segments[index], 'text': text.strip()}
             translations = read_json(folder / 'transcript-edits.json', {}).get('translations', {})
             write_edits(folder, segments, translations)
-            if (folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file():
-                from .translate import refresh_reports
-                refresh_reports(folder)
+            refresh_saved_reports(folder)
             return editable_result(folder, original)
         index = value.get('index')
         if value.get('action') == 'resolve':
@@ -221,9 +215,7 @@ def edit_utterance(root, value):
             else:
                 translations.pop(unresolved_id, None)
             write_edits(folder, segments, translations)
-            if (folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file():
-                from .translate import refresh_reports
-                refresh_reports(folder)
+            refresh_saved_reports(folder)
             return editable_result(folder, original)
         if type(index) is not int or not 0 <= index < len(result['segments']):
             raise ValueError('Реплика не найдена')
@@ -240,9 +232,11 @@ def edit_utterance(root, value):
         if value.get('action') == 'edit':
             start, end = value.get('start', old['start']), value.get('end', old['end'])
             duration = original.get('duration', float('inf'))
+            # A reply without a real end keeps it missing until the user enters one.
+            unknown_end = old['end'] == -1 and end == -1 and start == old['start']
             if (type(start) not in (int, float) or type(end) not in (int, float)
                     or not math.isfinite(start) or not math.isfinite(end)
-                    or not 0 <= start < end <= duration + .01):
+                    or not (unknown_end or 0 <= start < end <= duration + .01)):
                 raise ValueError('Укажите корректные границы внутри записи')
             replacement = [part(value.get('text'), value.get('speaker'), start, end)]
         elif value.get('action') == 'split':
@@ -266,9 +260,7 @@ def edit_utterance(root, value):
                     raise ValueError('Перевод — до 100 000 символов')
                 translations[id] = translated.strip()
         write_edits(folder, segments, translations)
-        if (folder / 'manifest.json').is_file() and (folder / 'notes.json').is_file():
-            from .translate import refresh_reports
-            refresh_reports(folder)
+        refresh_saved_reports(folder)
         return editable_result(folder, original)
 
 

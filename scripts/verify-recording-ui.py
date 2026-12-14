@@ -54,17 +54,16 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             gaps=[{'id':'u-0000400000-0000480000','start':25,'end':30,'status':'unresolved','reason':'invalid_timestamps'}]
         write_json(folder / 'manifest.json', {'video': str(video), 'processed_duration': 600 if '--file-details-only' in sys.argv else 2400})
         write_json(folder / 'speech.json', {'folder': name, 'status': 'done', 'engine': 'whisper-local', 'segments': rows, 'speaker_names': names, 'unresolved':gaps})
-        # The report model needs real ends; the saved edit overlay keeps the genuine «no end» rows.
-        write_json(folder / 'transcript.json', [{**row, 'end': max(row['end'], row['start'] + 1)} for row in rows])
+        write_json(folder / 'transcript.json', rows)
         write_json(folder / 'translations.json', {} if gaps else {'s0':'Сохранённый перевод'})
         write_json(folder / 'frames.json', [])
         if model:
             write_json(folder / 'construction-settings.json', construction.validate({'model': model, 'result_kind': 'article' if name == 'article-a' else 'notes'}))
             write_json(folder / 'notes.json', {'notes': [], 'sections': []})
-            render(folder, video, [Source(**{k:(max(v,row['start']+1) if k=='end' else v) for k,v in row.items() if k!='speaker'}) for row in rows], [])
+            render(folder, video, [Source(**{k:v for k,v in row.items() if k!='speaker'}) for row in rows], [])
             (folder / 'notes.user.md').write_text('## [00:00:00] Начало\n\n'+('Описание.\n\n'*45)+'## [00:01:00] Раздел второй\n\n'+('Подробности.\n\n'*45), encoding='utf-8')
     if '--speakers-quality-only' in sys.argv or '--copy-ai-only' in sys.argv:
-        # An overlay saved earlier keeps the genuine «no end» replies the report model cannot hold.
+        # An overlay saved earlier keeps the genuine «no end» replies.
         for name in ['original', 'notes-a', 'notes-b', 'article-a']:
             if (root / 'output' / name).is_dir():
                 saved = json.loads((root / 'output' / name / 'speech.json').read_text(encoding='utf-8'))

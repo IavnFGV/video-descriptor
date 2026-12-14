@@ -4,12 +4,67 @@
 confirming moves every reply to the target in one save: times, text, ids and end=-1 stay, the source leaves the lists,
 the speaker timeline shows one lane and «Абзацы» joins the replies; one ↶ restores everything, ↷ repeats it.
 #29: replies with end=-1 and the listed recognition gap are the only suspicious fragments; ↑/↓ and F8 / Shift+F8 walk
-them, scroll, focus, pause following and never seek or change a time. No inference, no real media.
+them, scroll, focus, pause following and never seek or change a time.
+#38: the dialog edits a reply with end=-1 without asking for an end, and the rebuilt report marks such replies. No inference, no real media.
 """
 import json
 
 FEED = '#speech-feed'
 FOLDER = None
+
+
+def sizes(c, out, name):
+    for width in (1000, 1440):
+        c.call('Emulation.setDeviceMetricsOverride', width=width, height=900, deviceScaleFactor=1, mobile=False)
+        c.screenshot(out / f'{name}-{width}.png')
+
+
+def open_end_checks(c, wait_for, root, out, result):
+    """#38: a reply without an end is edited in the dialog, keeps end=-1, and the rebuilt report marks it."""
+    evaluate = c.evaluate
+    report = root / 'output' / FOLDER / 'report.html'
+    built = (root / 'output' / FOLDER / 'notes.json').is_file()
+
+    def edit(text, end=''):
+        evaluate(f'document.querySelector(\'{FEED} [data-speech-index="7"] .edit-subtitle\').click()')
+        wait_for(lambda: evaluate('!!document.querySelector("dialog.reply-editor[open]")'), timeout=10)
+        assert evaluate('document.querySelector("dialog.reply-editor [name=endTime]").value') == ''
+        assert 'конец не определён' in evaluate('document.querySelector("dialog.reply-editor .bounds").textContent')
+        assert evaluate('document.querySelector("dialog.reply-editor .split").checkVisibility()') is False
+        if not end:
+            sizes(c, out, 'open-end-dialog')
+        c.fill('dialog.reply-editor textarea[name=left]', text)
+        if end:
+            c.fill('dialog.reply-editor [name=endTime]', end)
+        c.click('dialog.reply-editor button[type=submit]')
+        wait_for(lambda: evaluate('!document.querySelector("dialog.reply-editor")'), timeout=10)
+
+    before = result()['segments'][7]
+    edit('Правка реплики без конца')
+    row = result()['segments'][7]
+    assert row == {**before, 'text': 'Правка реплики без конца'} and row['end'] == -1, row
+    if built:
+        page = report.read_text(encoding='utf-8')
+        assert 'Правка реплики без конца' in page and page.count('class="open-end"') == 2
+    edit('Правка с концом', '230')
+    assert result()['segments'][7]['end'] == 230
+    if built:
+        assert report.read_text(encoding='utf-8').count('class="open-end"') == 1
+
+
+def report_checks(c, wait_for, root, out):
+    """The standalone report: marks, playback position and no errors."""
+    report = root / 'output' / 'notes-a' / 'report.html'
+    from video_descriptor.translate import refresh_reports
+    refresh_reports(report.parent)
+    c.call('Page.navigate', url=report.as_uri())
+    wait_for(lambda: c.evaluate('location.protocol==="file:"&&document.readyState==="complete"&&!!document.querySelector(".open-end")'), timeout=20)
+    c.evaluate('document.querySelector(".open-end").scrollIntoView({block:"center"})')
+    sizes(c, out, 'open-end-report')
+    start = c.evaluate('document.querySelector(".open-end").closest(".utterance").dataset.start')
+    active = c.evaluate(f'''(()=>{{const v=document.getElementById("video");Object.defineProperty(v,"currentTime",{{value:Number("{start}")+5,configurable:true}});
+      sync();return document.querySelector(".utterance.active")?.dataset.start}})()''')
+    assert active == start, (active, start)
 
 
 def run(c, wait_for, workspace_ready, root, out):
@@ -146,9 +201,11 @@ def run(c, wait_for, workspace_ready, root, out):
     c.click(undo)
     wait_for(lambda: lanes() == 2, timeout=10)
     assert result()['segments'] == initial['segments']
+    open_end_checks(c, wait_for, root, out, result)
     c.click('#workspace-view-menu > summary')
     c.click('.workspace-view-content > button')
     assert evaluate('window.uiErrors') == [], evaluate('window.uiErrors')
+    report_checks(c, wait_for, root, out)
     print('PASS: «Объединить с…» confirms in a native dialog (focus on Отмена), moves all replies in one save without touching'
           ' times, ids, text or end=-1, updates colours, timeline and «Абзацы», and one ↶ restores it (↷ repeats);'
           ' ↑/↓ and F8 / Shift+F8 walk the 3 suspicious fragments (2 replies without end, 1 gap), focus and pause following'

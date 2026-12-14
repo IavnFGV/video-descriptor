@@ -232,7 +232,7 @@ def plan_vision(sources, changes, model, base_url, max_frames, log=None, metrics
     schema = VisionPlan.model_json_schema()
     schema["properties"]["frame_ids"]["items"]["enum"] = frame_ids
     schema["properties"]["frame_ids"]["maxItems"] = max_frames
-    evidence = [{**source.model_dump(exclude={"image"}),
+    evidence = [{**source.evidence(),
                  "change_fraction": changes.get(source.id)} for source in sources]
     plan = VisionPlan.model_validate_json(chat_json(
         ROUTE_PROMPT, evidence, schema, model, base_url, log, context=16384,
@@ -248,7 +248,7 @@ def summarize(sources: list[Source], model: str, base_url: str, log=None,
               images=None, image_sources=None, metrics=None, slide_segments=None) -> Notes:
     selected_ids = {item["id"] for item in image_sources or []}
     evidence = {"sources": [
-        {**source.model_dump(exclude={"image"}),
+        {**source.evidence(),
          "text": "" if source.id in selected_ids else source.text} for source in sources
     ],
                 "image_sources": image_sources or []}
@@ -290,7 +290,7 @@ def explain_quizzes(notes: Notes, sources: list[Source], model: str, base_url: s
     ]
     response = QuizExplanations.model_validate_json(chat_json(
         QUIZ_PROMPT, {"quizzes": list(quizzes.values()),
-                      "speech": [source.model_dump(exclude={"image"}) for source in speech]},
+                      "speech": [source.evidence() for source in speech]},
         schema, model, base_url, log, context=8192, metrics=metrics, task="quiz_explanation",
     ))
     allowed = {source.id for source in speech}

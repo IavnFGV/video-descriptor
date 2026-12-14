@@ -341,6 +341,9 @@
     const error=dialog.querySelector('.error');let splitting=false, saving=false;
     const times=document.createElement('div');times.innerHTML='<label>Начало, секунды<input class="vd-input" name="startTime" type="number" min="0" step="0.001" required></label><label>Конец, секунды<input class="vd-input" name="endTime" type="number" min="0" step="0.001" required></label>';
     dialog.querySelector('.bounds').after(times);form.elements.startTime.value=Number(row.start.toFixed(3));form.elements.endTime.value=Number(row.end.toFixed(3));
+    // end=-1: the model gave no end. The field starts empty; left empty, the reply keeps no end.
+    const openEnd=row.end<0,endField=form.elements.endTime;
+    if(openEnd){endField.value='';endField.required=false;endField.placeholder='не определён';}
     const speakers=original.speaker_options||[...new Set(original.segments.map(s=>s.speaker))];
     for(const select of [firstSpeaker,secondSpeaker]){select.replaceChildren(...speakers.map(s=>option(s,original.speaker_names?.[s]||s)));select.value=row.speaker;}
     const addedNames={};
@@ -367,7 +370,10 @@
       dialog.querySelector('.bounds').textContent=`Участок без таймкодов: ${stamp(row.start)}–${stamp(row.end)}`;
       dialog.querySelector('.split').hidden=true;
     } else {
-      dialog.querySelector('.bounds').textContent=`Исходная реплика: ${stamp(row.start)}–${stamp(row.end)}`;
+      dialog.querySelector('.bounds').textContent=openEnd?`Исходная реплика: с ${stamp(row.start)}, конец не определён. Укажите конец, если знаете его, или оставьте поле пустым.`:`Исходная реплика: ${stamp(row.start)}–${stamp(row.end)}`;
+      // A split needs a boundary between two real times.
+      dialog.querySelector('.split').hidden=openEnd;
+      if(openEnd)dialog.querySelector('.reply-editor-body>p:nth-of-type(2)').textContent='Исправьте текст и участника. Разделить реплику можно после того, как указан и сохранён её конец.';
     }
     range.min=row.start;range.max=row.end;
     const current=video.currentTime;
@@ -388,7 +394,7 @@
     const beforeUnload=e=>{if(dirty()){e.preventDefault();e.returnValue='';}};
     window.addEventListener('beforeunload',beforeUnload);
     dialog.addEventListener('close',()=>{editing=false;window.removeEventListener('beforeunload',beforeUnload);dialog.remove();opener?.focus();});
-    form.onsubmit=async e=>{e.preventDefault();if(saving)return;const payload=gap?{folder:original.folder,revision:original.edit_revision,action:'resolve',unresolved_id:gap.id,text:left.value,speaker:firstSpeaker.value,translation:form.elements.translation.value,start:Number(form.elements.startTime.value),end:Number(form.elements.endTime.value)}:{folder:original.folder,revision:original.edit_revision,index,action:splitting?'split':'edit',text:left.value,speaker:firstSpeaker.value,translation:form.elements.translation.value};if(!splitting&&!gap){payload.start=Number(form.elements.startTime.value);payload.end=Number(form.elements.endTime.value);}if(splitting){boundary.onchange();if(error.textContent)return;payload.at=Number(range.value);payload.right_text=right.value;payload.right_speaker=secondSpeaker.value;payload.right_translation=form.elements.rightTranslation.value;}saving=true;dialog.setAttribute('aria-busy','true');form.querySelector('[type=submit]').disabled=true;error.textContent='Сохраняем…';try{if(Object.keys(addedNames).length)await post('/api/speech-names',{folder:original.folder,speaker_names:{...original.speaker_names,...addedNames}});const saved=await post('/api/speech-edit',payload);onSave(saved);dialog.close();}catch(e){error.textContent=e.message;}finally{saving=false;dialog.setAttribute('aria-busy','false');form.querySelector('[type=submit]').disabled=false;}};
+    form.onsubmit=async e=>{e.preventDefault();if(saving)return;const payload=gap?{folder:original.folder,revision:original.edit_revision,action:'resolve',unresolved_id:gap.id,text:left.value,speaker:firstSpeaker.value,translation:form.elements.translation.value,start:Number(form.elements.startTime.value),end:Number(form.elements.endTime.value)}:{folder:original.folder,revision:original.edit_revision,index,action:splitting?'split':'edit',text:left.value,speaker:firstSpeaker.value,translation:form.elements.translation.value};if(!splitting&&!gap){payload.start=Number(form.elements.startTime.value);payload.end=openEnd&&!endField.value?-1:Number(endField.value);if(openEnd&&payload.start===Number(row.start.toFixed(3)))payload.start=row.start;}if(splitting){boundary.onchange();if(error.textContent)return;payload.at=Number(range.value);payload.right_text=right.value;payload.right_speaker=secondSpeaker.value;payload.right_translation=form.elements.rightTranslation.value;}saving=true;dialog.setAttribute('aria-busy','true');form.querySelector('[type=submit]').disabled=true;error.textContent='Сохраняем…';try{if(Object.keys(addedNames).length)await post('/api/speech-names',{folder:original.folder,speaker_names:{...original.speaker_names,...addedNames}});const saved=await post('/api/speech-edit',payload);onSave(saved);dialog.close();}catch(e){error.textContent=e.message;}finally{saving=false;dialog.setAttribute('aria-busy','false');form.querySelector('[type=submit]').disabled=false;}};
     editing=true;document.body.append(dialog);dialog.showModal();left.focus();
   }
   function option(value,label){const o=document.createElement('option');o.value=value;o.textContent=label;return o;}
