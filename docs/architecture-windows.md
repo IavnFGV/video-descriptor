@@ -291,6 +291,14 @@ HTTP audit (`speakers_merged`, без имён и текста) переноси
 «Заменить все» отменяется одним restore. Новый endpoint и хранилище не добавлены.
 Контракт — в [CONTRACTS](../design-system/CONTRACTS.md).
 
+14.12.2026: подсветка произносимого слова — общий asset `word-highlight.js` на странице
+`/create` и `video_descriptor/word_times.py`. Чтение `GET /api/speech-words` отдаёт уже
+сохранённый `words.json`; распознавание, хранилище и правки не менялись. Настоящие таймкоды
+слов сохраняют Gemini и Whisper CPU (faster-whisper) в shared web. Windows-приложение
+распознаёт через `whisper-local` (NPU/GPU/CPU OpenVINO, `word_timestamps=false`) и получает
+только время реплик, поэтому для его записей подсветка выключена.
+Контракт — в [CONTRACTS](../design-system/CONTRACTS.md).
+
 22.10.2026, 0.8.12: единая расшифровка повторно использует общий speech-edit.js для
 быстрого Ctrl-редактора и inline управления голосами. Live API возвращает revision
 и допустимые speaker_options из существующего editable_result; новое хранилище или

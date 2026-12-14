@@ -392,6 +392,7 @@ def snapshot(root, folder):
         if (previous_folder / 'report.html').is_file() and (previous_folder / 'notes.json').is_file():
             previous_report_url = '/output/' + quote(previous) + '/report.html'
     from .gemini_run import active as active_gemini
+    from .word_times import token as word_times_token
     return {"folder": folder.name, "filename": Path(manifest["video"]).name,
              "gemini_run": active_gemini(root, folder, state) if state.get('gemini_run') else None,
             "display_title": lecture_info(folder)["display"],
@@ -428,6 +429,7 @@ def snapshot(root, folder):
                 or any(folder.glob('chunk-plan-*.json'))),
             "notes_deleted": (folder / 'notes-deleted.json').is_file() and not (folder / 'notes.json').is_file(),
             "needs_notes": bool(speech_result or (folder / "transcript.json").is_file()) and not (folder / "notes.json").is_file(),
+            "word_times": word_times_token(root, folder),
             "speech": visible_speech, "speech_count": len(speech), "frames": [
                 {**frame, "image_url": "/output/" + quote(folder.name) + "/" + quote(frame["image"])}
                 for frame in visible_frames if frame.get("image")],

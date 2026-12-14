@@ -95,6 +95,11 @@ history entries or processing requests, five viewport sizes and forced colors.
 `--workspace-tabs-empty` repeats this with no article result. Media readyState/time
 are shimmed in this fixture: it proves timestamp wiring, not media decoding/playback.
 
+`--word-highlight-only` checks the highlight of the spoken word with synthetic word times:
+edited, rewritten and ambiguous replies, a version that reads the words of its source
+recognition, search and the inline editor, reply timing (off), a missing Highlight API, and
+prints the cost on 5000 replies. Time is stubbed: it proves lookup and matching, not media sync.
+
 `--workspace-geometry-only` compares page, player, tab strip and panel widths/positions
 while switching all five tabs at 375–1440 px in side/stacked layouts. Short Details
 and Processing panels must retain the same layout width as transcripts/reports when

@@ -271,6 +271,9 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 ::highlight(vd-find){background-color:var(--vd-mark);color:var(--vd-text)}
 ::highlight(vd-find-current){background-color:var(--vd-accent);color:var(--vd-inverse)}
 @media(forced-colors:active){::highlight(vd-find){background-color:Mark;color:MarkText}::highlight(vd-find-current){background-color:Highlight;color:HighlightText}}
+/* The word being spoken (word-highlight.js). It lies under search matches, whose fill covers its own; the underline stays visible. */
+::highlight(vd-word){background-color:var(--vd-word);text-decoration:underline 2px var(--vd-accent)}
+@media(forced-colors:active){::highlight(vd-word){background-color:Highlight;color:HighlightText;text-decoration:underline 2px HighlightText}}
 
 .recording-workspace #speech-feed{clear:both;font-size:var(--vd-body);line-height:1.55}
 .recording-workspace .utterance,.recording-workspace .unresolved-interval{--speaker:var(--vd-muted);position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);column-gap:var(--vd-space-3);align-items:baseline;padding:var(--vd-space-1) 40px var(--vd-space-1) var(--vd-space-2);border:0;border-radius:var(--vd-radius-control)}
