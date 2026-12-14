@@ -565,6 +565,25 @@ html[data-view-video=false][data-workspace-tab=all] .recording-workspace.has-rec
 ::highlight(vd-find-current){background-color:var(--vd-accent);color:var(--vd-inverse)}
 @media(forced-colors:active){::highlight(vd-find){background-color:Mark;color:MarkText}::highlight(vd-find-current){background-color:Highlight;color:HighlightText}}
 
+/* «Мои заметки» (fragment-notes.js): the user's notes to fragments, a panel under the toolbar like the search bar. */
+.recording-workspace .subtitle-tools .fragment-notes-open{order:3;gap:var(--vd-space-1);padding-inline:var(--vd-space-2);font-variant-numeric:tabular-nums}
+.fragment-notes{clear:both;margin:0 0 var(--vd-space-2);padding:var(--vd-space-2);border:1px solid var(--vd-border);border-radius:var(--vd-radius-card);background:var(--vd-subtle)}
+.fragment-notes-head{display:flex;align-items:center;justify-content:space-between;gap:var(--vd-control-gap)}
+.fragment-notes-head>h3{margin:0;font-size:var(--vd-label);font-weight:var(--vd-medium)}
+.fragment-notes>:is(.hint,.vd-error){margin:var(--vd-space-1) 0;font-size:var(--vd-label)}
+.fragment-notes-list{max-height:min(36dvh,320px);overflow:auto;margin:0;padding:0;list-style:none}
+.fragment-note{padding:var(--vd-space-1) 0;border-top:1px solid var(--vd-border)}
+.fragment-note-jump.vd-button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--vd-space-3);align-items:baseline;justify-items:start;width:100%;min-height:var(--vd-compact-height);padding:var(--vd-space-1);font-weight:var(--vd-normal);text-align:left;white-space:normal}
+.fragment-note-time{color:var(--vd-muted);font-size:var(--vd-caption);font-variant-numeric:tabular-nums}
+.fragment-note-quote{display:-webkit-box;overflow:hidden;color:var(--vd-muted);font-size:var(--vd-label);overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.fragment-note-body{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--vd-control-gap);align-items:baseline;padding:0 var(--vd-space-1)}
+.fragment-note-text{margin:0;font-size:var(--vd-body);white-space:pre-wrap;overflow-wrap:anywhere}
+.fragment-note-outdated{display:flex;flex-wrap:wrap;align-items:center;gap:var(--vd-control-gap);grid-column:1/-1;margin:0 0 var(--vd-space-1)}
+.fragment-note-body>:is(.vd-actions,.vd-help){margin:0}
+.fragment-note-action{position:fixed;z-index:calc(var(--vd-layer-sticky) + 1);box-shadow:var(--vd-shadow-menu)}
+.fragment-notes,.fragment-note-action{animation:vd-enter var(--vd-duration-fast) var(--vd-ease-enter)}
+.fragment-note-cite{max-height:30dvh;overflow:auto;margin:0 0 var(--vd-space-3);padding-left:var(--vd-space-3);border-left:2px solid var(--vd-border-strong);color:var(--vd-muted);white-space:pre-line;overflow-wrap:anywhere}
+
 .recording-workspace #speech-feed{clear:both;font-size:var(--vd-body);line-height:1.55}
 .recording-workspace .utterance,.recording-workspace .unresolved-interval{--speaker:var(--vd-muted);position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);column-gap:var(--vd-space-3);align-items:baseline;padding:var(--vd-space-1) 40px var(--vd-space-1) var(--vd-space-2);border:0;border-radius:var(--vd-radius-control)}
 .recording-workspace .utterance:hover{background:var(--vd-subtle)}
