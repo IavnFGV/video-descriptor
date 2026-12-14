@@ -153,6 +153,10 @@ legacy stacks. These checks do not establish installed WebView2 or hardware acce
 (#26), the «Абзацы» / «Размер текста» view options (#28) and the return-to-current-reply button (#32)
 with a stubbed player; no real media or inference.
 
+`--fragment-notes-only` (`scripts/fragment_notes_checks.py`) covers the user's notes to fragments (#25):
+selection in a reply field and across replies, F9, dirty guard, conflicts, stale quotes, another
+version and the unchanged click-to-edit, Ctrl+click and Ctrl+F. `tests/test_fragment_notes.py` covers storage.
+
 `--view-menu-only` checks the compact View menu through real controls: video,
 participants, layout and reset. Legacy flags cannot hide materials or select the
 initial tab; reads preserve bytes. Preferences/reset/storage retain the active tab,

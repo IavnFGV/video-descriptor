@@ -270,6 +270,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             from find_replace_checks import run
             run(c, wait_for, root, out)
             raise SystemExit(0)
+        if '--fragment-notes-only' in sys.argv:
+            from fragment_notes_checks import run
+            run(c, wait_for, root, out)
+            raise SystemExit(0)
         if '--playback-only' in sys.argv:
             from playback_checks import run
             run(c, wait_for, workspace_ready, out)

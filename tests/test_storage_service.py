@@ -197,3 +197,23 @@ def test_only_path_fields_are_rewritten_not_user_content(tmp_path):
     text = str(source / 'example')
     value = {'text': text, 'notes': text, 'original_text': text, 'custom_prompt': text, 'path': text}
     assert storage.remap(value, source, target) == {**value, 'path': str(target / 'example')}
+
+
+def test_records_move_verifies_and_keeps_fragment_notes(configured, tmp_path):
+    from video_descriptor.fragment_notes import change, state
+    source = Path(configured.manager.value['workspace'])
+    folder = source / 'output/lecture'
+    folder.mkdir(parents=True)
+    media = source / 'data/lecture.mp4'
+    media.parent.mkdir(parents=True)
+    media.write_bytes(b'video contents')
+    (folder / 'manifest.json').write_text(json.dumps({'video': str(media)}), encoding='utf-8')
+    (folder / 'speech.json').write_text(json.dumps({'status': 'done', 'segments': [
+        {'start': 3, 'end': 5, 'text': 'Цитата', 'speaker': 'a'}]}), encoding='utf-8')
+    change(source, {'action': 'create', 'folder': 'lecture', 'revision': state(source, 'lecture')['revision'],
+                    'replies': [{'id': 's1', 'quote': 'Цитата'}], 'text': str(source / 'data')})
+    target = tmp_path / 'Записи'
+    assert transfer(configured, target)['status'] == 'done'
+    note = state(target, 'lecture')['notes'][0]
+    # The note text is user content: even a path in it is not rewritten.
+    assert note['text'] == str(source / 'data') and note['time'] == 3 and not note['outdated']
