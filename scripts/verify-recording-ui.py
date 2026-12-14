@@ -94,6 +94,9 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         raw = '## Оглавление\n### [00:00:05] Topic\n\n## Конспект\n### [00:00:05] Topic\nSummary.'
         (failed/'construction-result.md').write_text(raw, encoding='utf-8')
         write_json(job_folder/'job.json', {'id':identity,'video':str(video),'filename':video.name,'folder':'failed-notes','status':'error','stage':'notes','mode':'postprocess','task':'notes','created':1})
+    if '--word-highlight-only' in sys.argv:
+        from word_highlight_checks import prepare
+        prepare(root, write_json)
     class Handler(RangeRequestHandler):
         def do_GET(self):
             path=urlsplit(self.path).path
@@ -271,6 +274,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         if '--find-replace-only' in sys.argv:
             from find_replace_checks import run
             run(c, wait_for, root, out)
+            raise SystemExit(0)
+        if '--word-highlight-only' in sys.argv:
+            from word_highlight_checks import run
+            run(c, wait_for, out)
             raise SystemExit(0)
         if '--playback-only' in sys.argv:
             from playback_checks import run
