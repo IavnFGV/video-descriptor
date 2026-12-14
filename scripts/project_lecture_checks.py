@@ -34,6 +34,8 @@ def part(root, letter, seconds, rows, title, *, created):
         stream.setparams((1, 1, 8000, 0, 'NONE', 'not compressed'))
         stream.writeframes(b'\x80' * round(seconds * 8000))
     folder = root / 'output' / name
+    folder.mkdir(parents=True)
+    (root / 'output/jobs' / ident).mkdir(parents=True)
     write_json(folder / 'manifest.json', {'video': str(source), 'start': 0, 'duration': None, 'processed_duration': 99})
     write_json(folder / 'speech.json', {'status': 'done', 'segments': rows, 'duration': seconds, 'language': 'ru'})
     write_json(folder / 'transcript.json', rows)
@@ -74,7 +76,7 @@ def scenario(c, base, root):
     files += [second_folder / name for name in ('manifest.json', 'speech.json', 'transcript.json')]
     original = {file: file.read_bytes() for file in files}
     c.call('Page.navigate', url=page)
-    wait_for(lambda: c.evaluate('!document.querySelector("#project-view").hidden'), timeout=10)
+    wait_for(lambda: c.evaluate('document.querySelector("#project-view")?.hidden === false'), timeout=10)
     assert c.evaluate('!document.querySelector("#project-parts").hidden')
     key(c, 'а', modifiers=2, code='KeyF')
     wait_for(lambda: c.evaluate('document.activeElement?.id === "lecture-query"'), timeout=10)
