@@ -603,7 +603,7 @@ Checkbox меню «Вид» возвращает совместимый реж�
 | Вспомогательные параметры | GET/POST `/api/prompts` `{task,text}`; POST `/api/thinking?folder=` | промпты и thinking применяются к следующим запросам, не текущему |
 | Удаление | POST `/api/delete-version`, `/api/delete-notes` | подтверждение, busy запрет, исходный файл и другие версии сохраняются |
 | Редактор notes | относительные GET/POST `editor.json` `{text,revision}` и `title.json` `{title}` | edit conflict, notes.user.md, Ctrl+S, draft key/recovery, beforeunload и `notesEditorDirty`, сохранение не равно скачивание |
-| Export | `/api/subtitles?folder=&language=original|ru&format=srt|vtt`; `/api/transcript-text?folder=`; construction-download; Markdown/HTML Blob, `/api/notes-export/docx`, печать PDF | Экспорт материала не сохраняет редактор; неизвестный end_ts=-1 не выдумывать |
+| Export | `/api/subtitles?folder=&language=original|ru&format=srt|vtt`; `/api/transcript-text?folder=`; `/api/transcript-ai?folder=[&download=1]` (Markdown для больших моделей, текст собирает `video_descriptor/ai_export.py`: только оригинал, правки и имена участников, `end=-1` без времени, абзацы по участнику с таймкодом начала, не длиннее 60 с / 1500 знаков и без паузы 10 с; `#download-ai` и `#desktop-copy-ai` «Скопировать для ИИ» берут один и тот же текст); construction-download; Markdown/HTML Blob, `/api/notes-export/docx`, печать PDF | Экспорт материала не сохраняет редактор; неизвестный end_ts=-1 не выдумывать |
 
 ## Движение и переключатель «Анимации» — 11.12.2026
 

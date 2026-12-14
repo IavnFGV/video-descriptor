@@ -268,3 +268,30 @@ def test_local_model_verification_rejects_missing_and_failed_models(server, tmp_
     operation = [event for event in audit if event.get('stage') == 'verification']
     assert [event['status'] for event in operation] == ['running', 'error']
     assert operation[0]['operation_id'] == operation[1]['operation_id']
+
+
+def _row(start, end, speaker, text):
+    return {'start': start, 'end': end, 'speaker': speaker, 'text': text}
+
+
+def test_endpoint_returns_selected_version_with_edits_and_names_without_translation(server, tmp_path, monkeypatch):
+    import json
+    events = tmp_path / 'events.jsonl'
+    monkeypatch.setenv('VIDEO_DESCRIPTOR_EVENTS', str(events))
+    folder = tmp_path / 'output' / 'ai'
+    folder.mkdir(parents=True)
+    (folder / 'speech.json').write_text(json.dumps({
+        'status': 'done', 'duration': 20, 'speaker_names': {'S0': 'Анна'},
+        'segments': [_row(0, -1, 'S0', 'Первая.'), _row(4, 6, 'S0', 'Вторая.'), _row(8, 9, 'S1', 'Ответ.')]}), encoding='utf-8')
+    (folder / 'translations.json').write_text(json.dumps({'s1': 'Перевод'}))
+    base = server.removesuffix('/video.mp4')
+    reply = requests.get(base + '/api/transcript-ai?folder=ai', timeout=5)
+    assert reply.status_code == 200
+    assert reply.headers['Content-Type'] == 'text/markdown; charset=utf-8'
+    assert 'Content-Disposition' not in reply.headers
+    assert [line for line in reply.text.split("## Реплики\n\n", 1)[1].splitlines()] == ['[00:00:00] Анна: Первая. Вторая.', '[00:00:08] S1: Ответ.']
+    assert 'Перевод' not in reply.text
+    download = requests.get(base + '/api/transcript-ai?folder=ai&download=1', timeout=5)
+    assert download.text == reply.text and 'attachment' in download.headers['Content-Disposition']
+    assert requests.get(base + '/api/transcript-ai?folder=..', timeout=5).status_code == 404
+    assert 'Первая' not in events.read_text(encoding='utf-8')

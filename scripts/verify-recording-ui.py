@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         rows = [{'id': f's{i}', 'start': i*30, 'end': i*30+30, 'text': f'Реплика {i}. Проверка синхронизации и правок.', 'speaker':'speaker_1'} for i in range(20 if '--file-details-only' in sys.argv else 80)]
         gaps=[]
         names={'speaker_1':'Саша'}
-        if '--speakers-quality-only' in sys.argv:
+        if '--speakers-quality-only' in sys.argv or '--copy-ai-only' in sys.argv:
             # Two participants in runs, two replies without a genuine end and one known recognition gap.
             for i, row in enumerate(rows):
                 row['speaker'] = 'speaker_2' if i % 4 in (2, 3) else 'speaker_1'
@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
             write_json(folder / 'notes.json', {'notes': [], 'sections': []})
             render(folder, video, [Source(**{k:(max(v,row['start']+1) if k=='end' else v) for k,v in row.items() if k!='speaker'}) for row in rows], [])
             (folder / 'notes.user.md').write_text('## [00:00:00] Начало\n\n'+('Описание.\n\n'*45)+'## [00:01:00] Раздел второй\n\n'+('Подробности.\n\n'*45), encoding='utf-8')
-    if '--speakers-quality-only' in sys.argv:
+    if '--speakers-quality-only' in sys.argv or '--copy-ai-only' in sys.argv:
         # An overlay saved earlier keeps the genuine «no end» replies the report model cannot hold.
         for name in ['original', 'notes-a', 'notes-b', 'article-a']:
             if (root / 'output' / name).is_dir():
@@ -281,6 +281,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         if '--view-pack-only' in sys.argv:
             from view_pack_checks import run
             run(c, wait_for, workspace_ready, out)
+            raise SystemExit(0)
+        if '--copy-ai-only' in sys.argv:
+            from ai_copy_checks import run
+            run(c, wait_for, out)
             raise SystemExit(0)
         if '--speakers-quality-only' in sys.argv:
             from speakers_quality_checks import run

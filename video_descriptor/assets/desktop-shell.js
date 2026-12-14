@@ -481,6 +481,21 @@
           try{await navigator.clipboard.writeText(text);message.textContent='Расшифровка скопирована.';}
           catch(_error){message.textContent='Буфер обмена недоступен. Выделите текст или скачайте TXT.';}
         });copy.id='desktop-copy-transcript';copy.className='';(exports.closest('.vd-menu')||exports).after(message);
+        // The same server text as «Скачать для ИИ (.md)»: header, explanation and compact paragraphs of the selected version.
+        const copyAi=command(exports,'Скопировать для ИИ',async()=>{
+          if(window.speechReplyEditing?.()){message.textContent='Сначала завершите правку реплики.';return;}
+          const link=$('download-ai');
+          if(!link||link.hidden){message.textContent='В выбранной версии пока нет текста.';return;}
+          let text;
+          try{
+            const url=new URL(link.href);url.searchParams.delete('download');
+            const response=await fetch(url,{cache:'no-store'});
+            if(!response.ok)throw new Error(String(response.status));
+            text=await response.text();
+          }catch(_error){message.textContent='Не удалось подготовить текст для ИИ.';return;}
+          try{await navigator.clipboard.writeText(text);message.textContent='Текст для ИИ скопирован.';}
+          catch(_error){message.textContent='Буфер обмена недоступен. Скачайте «Для ИИ (.md)».';}
+        });copyAi.id='desktop-copy-ai';copyAi.className='';
       }
       // Size the existing scroller, never replace its contents or reset scroll position.
       const fit=()=>{
