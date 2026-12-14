@@ -16,7 +16,8 @@ TRANSITIONS = 'design-system/transitions.css'
 SHARED = ['design-system/components.css', 'design-system/surfaces.css', 'design-system/notes-print.css']
 BUNDLES = {
     'windows-app/ui/app.css': ['design-system/components.css', 'windows-app/ui/layout.css', 'design-system/desktop.css', TRANSITIONS],
-    'video_descriptor/assets/create.css': SHARED + ['design-system/workspace.css', 'design-system/desktop.css', TRANSITIONS],
+    'video_descriptor/assets/create.css': SHARED + ['design-system/workspace.css', 'design-system/project-lecture.css',
+                                                    'design-system/desktop.css', TRANSITIONS],
     'video_descriptor/assets/editor.css': SHARED + ['design-system/editor.css', 'design-system/desktop.css'],
 }
 SOURCES = BUNDLES['windows-app/ui/app.css']

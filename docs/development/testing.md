@@ -37,6 +37,7 @@ are unaffected. Platform-dependent skips remain in effect.
 | Timestamps, chunks and resume | `test_speech_npu.py`, `test_whisper_http.py`, `test_whisper_resume.py`, `test_chunks.py` |
 | Device/setup | `test_device_policy.py`, `test_diarization_setup.py`, `test_component_manager.py` |
 | Editors and variants | `test_speech.py`, `test_speech_undo.py`, `test_speech_replace.py`, `test_find_replace.py`, `test_editor.py`, `test_recording.py`, `test_versions.py` |
+| Projects and whole-lecture playback | `test_projects.py`, `test_lecture.py`, `scripts/project_lecture_checks.py` (Windows Edge) |
 | Material export | `test_docx_export.py`, `test_notes_export_ui.py` (Headless Edge on Windows), `test_desktop_shell.py` (host contract) |
 | Queue and locks | `test_jobs_live.py`, `test_job_stop.py`, `test_progress_locking.py` |
 | Recovery/model responses | `test_construction_recovery.py`, `test_gemini_retry.py`, `test_translation_settings.py`, `test_lmstudio.py`, `test_model_behavior.py` |
@@ -47,6 +48,12 @@ are unaffected. Platform-dependent skips remain in effect.
 Inspect fixtures and platform skips before selecting tests. Cover observable
 failures/data preservation rather than copying implementation strings. Use synthetic
 data and temporary storage; never embed private transcripts or credentials.
+
+Run `python scripts/project_lecture_checks.py` with the development environment
+on Windows. The scenario plays temporary WAV files across two project parts,
+jumps by reply, saves a reply with `end=-1` and verifies revision conflicts.
+It also checks an unavailable file, later local timestamps, search across 5,000
+replies and 1000/1440 px layouts. Screenshots go to `windows-app/runtime/issue39-ui`.
 
 ## Workspace preferences and compatibility
 

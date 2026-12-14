@@ -5,6 +5,8 @@
 <link rel="stylesheet" href="/studio-assets/create.css">
 <script src="/studio-assets/workspace-view.js"></script>
 <script src="/studio-assets/desktop-shell.js"></script>
+<script src="/studio-assets/speech-edit.js" defer></script>
+<script src="/studio-assets/project-lecture.js" defer></script>
 <script src="/studio-assets/project.js" defer></script>
 <a class="vd-skip" href="#project">К проекту</a>
 <nav class="vd-global-nav" aria-label="Основная навигация"><a href="/output/" aria-current="page">Записи</a><a href="/#settings">Настройки AI</a><a href="/#diagnostics">Диагностика</a></nav>
@@ -24,9 +26,66 @@
 <fieldset class="project-pick"><legend>Записи проекта</legend><p class="hint">Порядок частей — по порядку выбора. Его можно изменить позже.</p><div id="project-create-list" class="project-pick-list"></div></fieldset>
 <div class="vd-actions"><button type="submit" class="vd-button vd-button--primary">Создать проект</button></div>
 </form>
+<div id="project-view" class="vd-mode-switch project-view" role="group" aria-label="Вид проекта" hidden>
+<button type="button" id="project-parts-view" aria-pressed="true" aria-controls="project-parts">Части</button>
+<button type="button" id="project-lecture-view" aria-pressed="false" aria-controls="project-lecture">Вся лекция</button>
+</div>
 <ol id="project-parts" class="record-list project-parts" aria-label="Части проекта" hidden></ol>
 <p id="project-empty" class="empty" hidden>В проекте пока нет записей. Нажмите «Добавить записи…».</p>
+<section id="project-lecture" aria-label="Вся лекция" hidden>
+<p id="lecture-load-status" class="hint" role="status" hidden></p>
+<button type="button" id="lecture-retry" class="vd-button" hidden>Повторить</button>
+<div id="lecture-layout" class="lecture-layout" hidden>
+<section class="lecture-player" aria-labelledby="lecture-player-heading">
+<h2 id="lecture-player-heading">Проигрыватель</h2>
+<label class="vd-field" for="lecture-part">Часть записи<select id="lecture-part" class="vd-select"></select></label>
+<div id="lecture-media" class="lecture-media"></div>
+<p id="lecture-time" class="lecture-time hint"></p>
+<p id="lecture-player-status" class="hint lecture-player-status" role="status" hidden></p>
+</section>
+<section class="lecture-transcript" aria-labelledby="lecture-transcript-heading">
+<div class="lecture-toolbar">
+<h2 id="lecture-transcript-heading">Расшифровка</h2>
+<div class="vd-actions">
+<button type="button" id="lecture-refresh" class="vd-button vd-button--quiet vd-button--compact">Обновить</button>
+<details id="lecture-export" class="vd-menu">
+<summary class="vd-button vd-button--compact">Экспорт</summary>
+<div class="vd-menu-list">
+<button type="button" id="lecture-copy-ai">Скопировать для ИИ</button>
+<a data-lecture-export="md">Скачать для ИИ (.md)</a>
+<hr>
+<a data-lecture-export="txt">Текст (.txt)</a>
+<a data-lecture-export="srt" aria-describedby="lecture-export-note">Субтитры (.srt)</a>
+<a data-lecture-export="vtt" aria-describedby="lecture-export-note">Субтитры (.vtt)</a>
+</div>
+</details>
+</div>
+</div>
+<div class="lecture-search vd-actions" role="search" aria-label="Поиск по лекции">
+<input type="search" id="lecture-query" class="vd-input" placeholder="Найти в расшифровке" aria-label="Найти в расшифровке" aria-keyshortcuts="Control+F" maxlength="200" autocomplete="off">
+<button type="button" id="lecture-prev" class="vd-button vd-button--quiet vd-button--compact" aria-label="Предыдущее совпадение" title="Предыдущее (Shift+Enter)" disabled>↑</button>
+<button type="button" id="lecture-next" class="vd-button vd-button--quiet vd-button--compact" aria-label="Следующее совпадение" title="Следующее (Enter)" disabled>↓</button>
+<span id="lecture-count" class="hint" role="status"></span>
+</div>
+<p id="lecture-export-note" class="hint lecture-export-note" hidden></p>
+<p id="lecture-status" class="hint lecture-status" role="status" hidden></p>
+<div id="lecture-feed" class="lecture-feed" role="region" aria-label="Реплики всех частей" tabindex="0"></div>
+</section>
+</div>
+</section>
 </main>
+<dialog id="lecture-edit" class="vd-dialog" aria-labelledby="lecture-edit-heading">
+<form>
+<h2 id="lecture-edit-heading">Правка реплики</h2>
+<p id="lecture-edit-part" class="hint"></p>
+<label class="vd-field" for="lecture-edit-text">Текст реплики<textarea id="lecture-edit-text" class="vd-textarea" maxlength="100000" required></textarea></label>
+<p id="lecture-edit-status" class="vd-error" role="status" hidden></p>
+<div class="vd-actions">
+<button type="submit" id="lecture-edit-save" class="vd-button vd-button--primary">Сохранить</button>
+<button type="button" id="lecture-edit-cancel" class="vd-button">Отмена</button>
+</div>
+</form>
+</dialog>
 <dialog id="project-add-dialog" class="vd-dialog" aria-labelledby="project-add-heading">
 <form method="dialog" id="project-add-form">
 <h2 id="project-add-heading">Добавить записи</h2>
