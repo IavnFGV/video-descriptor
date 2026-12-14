@@ -343,7 +343,21 @@
     b.onclick=async()=>{if(!await window.mayLeaveQuickReply())return;location.assign('/project?'+new URLSearchParams({id:project.id}));};
     return b;
   }
-  async function jobs() {
+  // First load of the library: placeholder rows after a short delay; the same list is never replaced on refresh or polling.
+  let jobsLoaded=false;
+  const jobsLoading=()=>{if(!jobsLoaded&&!$('jobs').querySelector('.job'))window.vdSkeleton?.begin($('jobs'),{kind:'record',rows:5,region:$('jobs-panel')});};
+  function jobsFailed(){
+    window.vdSkeleton?.end($('jobs'),$('jobs-panel'));
+    if(jobsLoaded||$('jobs').querySelector('.job'))return;
+    const error=document.createElement('p');error.className='empty jobs-error';error.setAttribute('role','alert');error.textContent='Не удалось загрузить записи. Нажмите «Обновить список».';
+    $('jobs').dataset.content='';$('jobs').replaceChildren(error);
+  }
+  async function jobs(){
+    jobsLoading();
+    try{await loadJobs();jobsLoaded=true;}catch(error){jobsFailed();throw error;}finally{window.vdSkeleton?.end($('jobs'));}
+  }
+  jobsLoading();
+  async function loadJobs() {
     const [all,projectState]=await Promise.all([api('/api/jobs'),api('/api/projects').catch(()=>({projects:[]}))]);
     const seen=new Set();
     const recordings=all.sort((a,b)=>b.created-a.created).filter(job=>{const key=job.video||job.id;if(seen.has(key))return false;seen.add(key);return true;});
@@ -922,7 +936,7 @@
   for(const section of document.querySelectorAll('.ai-section')){const summary=section.querySelector(':scope > summary');summary.setAttribute('aria-expanded',String(section.open));section.addEventListener('toggle',()=>summary.setAttribute('aria-expanded',String(section.open)));}
   let healthInitialized=false;
   window.desktopShellEnvironment.subscribe(({kind,health})=>{
-    if(kind==='unavailable'){message('Приложение недоступно. Повторите проверку подключения.',true);return;}
+    if(kind==='unavailable'){jobsFailed();message('Приложение недоступно. Повторите проверку подключения.',true);return;}
     if(kind!=='windows')return;
     if($('message').textContent==='Приложение недоступно. Повторите проверку подключения.')message('');
     instance=health.instance;

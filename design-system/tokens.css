@@ -114,6 +114,9 @@
   /* Busy indicators: one revolution and one full colour cycle */
   --vd-loop-spin: 1.2s;
   --vd-loop-tone: 4.8s;
+  /* Skeleton rows and the indeterminate progress sweep: one calm pass */
+  --vd-loop-pulse: 1.6s;
+  --vd-skeleton-delay: 200ms;
 }
 /* No motion: the Windows/OS setting or the in-app «Анимации» switch (data-motion=off on the root).
    foundation.css also stops loops and smooth scrolling for both. */

@@ -370,6 +370,9 @@
     for (const id of ['thinking-controls', 'thinking-panel', 'request-panel', 'response-panel']) $(id).hidden = true;
     $('setup').hidden = true; $('toggle-upload').hidden = false;
     $('speech-feed').replaceChildren(text('p', 'Ожидаем распознавание.', 'empty'));
+    // First load of this recording: placeholders until the first snapshot, an error or a queued state arrives.
+    window.vdSkeleton?.end($('speech-feed'));
+    if (value && (value.job || value.folder)) window.vdSkeleton?.begin($('speech-feed'), {kind: 'reply', rows: 6});
     $('notes-feed').replaceChildren(text('p', 'Ожидаем конспект.', 'empty'));
     $('frame-feed').replaceChildren();
     $('retry-job').hidden = true;
@@ -490,6 +493,7 @@
     event.preventDefault(); stepSuspicious(event.shiftKey ? -1 : 1);
   });
   function show(snapshot, job) {
+    window.vdSkeleton?.end($('speech-feed'));
     job = job || snapshot.job;
     if (job?.status === 'queued' || !snapshot.running && (!lastSnapshot || lastSnapshot.running)) follow.checked = false;
     lastSnapshot = snapshot;
@@ -528,14 +532,15 @@
     $('stage-label').textContent = job?.status === 'queued' ? 'Ожидает запуска' : done ? 'Обработка завершена' : !active && snapshot.needs_notes && snapshot.has_ready_transcript ? 'Распознавание завершено' : (snapshot.phase===4&&snapshot.construction_settings?.result_kind==='article'?'Создание статьи':phases[snapshot.phase - 1]) + (status.chunk && status.chunk !== '—' ? ' · блок ' + status.chunk.split(' ')[0] : '');
     $('position-label').textContent = clock(snapshot.position) + ' / ' + clock(snapshot.start + snapshot.duration);
     const fraction = (status.chunk || '').match(/(\d+)\/(\d+)/);
-    let progress = fraction ? (Number(fraction[1]) - (done ? 0 : 1)) / Number(fraction[2]) * 100 : 0;
-    if (snapshot.phase === 2 || snapshot.phase === 3) progress = Math.max(0, snapshot.position - snapshot.start) / Math.max(1, snapshot.duration) * 100;
+    // A value only with a real denominator: chunk «n/m», the media duration or the translation total. Otherwise null (indeterminate).
+    let progress = fraction && Number(fraction[2]) > 0 ? (Number(fraction[1]) - (done ? 0 : 1)) / Number(fraction[2]) * 100 : null;
+    if (snapshot.phase === 2 || snapshot.phase === 3) progress = snapshot.duration > 0 ? Math.max(0, snapshot.position - snapshot.start) / snapshot.duration * 100 : null;
     if (done) progress = 100;
     const translation = snapshot.translation_progress;
     $('translation-summary').hidden = !translation;
     $('translation-blocks-panel').hidden = !translation || !translation.blocks.length;
     if (translation) {
-      progress = translation.total ? translation.completed / translation.total * 100 : 0;
+      progress = translation.total ? translation.completed / translation.total * 100 : null;
       $('translation-summary').textContent = translation.total ? 'Переведено: ' + translation.completed + ' из ' + translation.total +
         ' частей (включая сохранённые). Осталось: ' + translation.remaining +
         (translation.remaining===0?'. Перевод готов.':snapshot.running?(translation.current>0?'. Сейчас обрабатывается часть '+translation.current+'.':'. Подготавливаем перевод.'):
@@ -552,7 +557,7 @@
         }
       });
     }
-    $('stage-progress').value = progress;
+    if (progress === null) $('stage-progress').removeAttribute('value'); else $('stage-progress').value = Math.max(0, Math.min(100, progress));
     document.body.classList.toggle('recording-busy', Boolean(active));
     $('run-message').textContent = (!snapshot.notes_deleted && job?.error) || (job?.status === 'queued' ? 'Задание в очереди. Готовые версии остаются доступны.' : active || error ? status.message || '' : '');
     if (snapshot.video_url && video.getAttribute('src') !== snapshot.video_url) video.src = snapshot.video_url;
@@ -705,7 +710,7 @@
         if (selection !== JSON.stringify(selected)) return;
         if (data.progress) show(data.progress, data.job);
         else {
-          window.studioUI.queued(data.job);
+          window.studioUI.queued(data.job); window.vdSkeleton?.end($('speech-feed'));
           $('workspace').hidden = false; $('run-title').textContent = data.job.title || data.job.filename;
           $('run-state').textContent = data.job.status === 'error' ? 'Ошибка' : 'В очереди';
           $('run-message').textContent = data.job.error || 'Запись сохранена. Начнём, когда завершится текущая обработка.';
@@ -716,7 +721,11 @@
         const data = await json('/api/progress?' + new URLSearchParams(selected));
         if (selection === JSON.stringify(selected)) show(data);
       }
-    } catch (error) { $('run-message').textContent = error.message + ' Повторим подключение автоматически.'; }
+    } catch (error) {
+      $('run-message').textContent = error.message + ' Повторим подключение автоматически.';
+      // A failed first load is an error, not an empty or waiting transcript: placeholders go, the feed says so.
+      if (window.vdSkeleton?.end($('speech-feed')) && !lastSnapshot) { const feed = text('p', 'Не удалось загрузить расшифровку.', 'empty'); feed.setAttribute('role', 'alert'); $('speech-feed').replaceChildren(feed); delete rendered['speech-feed']; }
+    }
     finally { polling = false; }
     if (++polls % 5 === 0) { listJobs(); loadInventory(); }
   }

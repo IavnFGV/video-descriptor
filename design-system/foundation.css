@@ -88,6 +88,34 @@ dialog:modal::backdrop{animation:vd-fade var(--vd-duration-medium) var(--vd-ease
 @keyframes vd-enter{from{opacity:0;transform:translateY(var(--vd-motion-offset))}}
 @keyframes vd-fade{from{opacity:0}}
 
+/* Skeleton rows (skeleton.js): placeholders while the first data loads. aria-hidden; the region carries aria-busy.
+   The real empty or error text stays hidden only while loading. Rows mirror the real row grids to avoid a jump. */
+[data-loading]>.empty{display:none}
+.vd-skeleton{display:grid;gap:var(--vd-space-1);animation:vd-fade var(--vd-duration-medium) var(--vd-ease-standard)}
+.vd-skeleton-row{display:grid;align-items:center;column-gap:var(--vd-space-4);animation:vd-pulse var(--vd-loop-pulse) ease-in-out infinite}
+.vd-skeleton-row:nth-child(2n){animation-delay:calc(var(--vd-loop-pulse) / -4)}
+.vd-skeleton-bar,.vd-skeleton-thumb{display:block;background:var(--vd-subtle);border-radius:var(--vd-radius-control)}
+.vd-skeleton-bar{height:1em;max-width:100%}
+.vd-skeleton[data-kind=record] .vd-skeleton-row{grid-template-columns:96px minmax(0,1fr) 64px;grid-template-areas:'thumb title length' 'thumb meta length';row-gap:var(--vd-space-2);padding:var(--vd-space-2)}
+.vd-skeleton[data-kind=record] .vd-skeleton-thumb{grid-area:thumb;width:96px;aspect-ratio:16/9}
+.vd-skeleton[data-kind=record] .is-title{grid-area:title;width:55%}
+.vd-skeleton[data-kind=record] .is-meta{grid-area:meta;width:30%;height:.85em}
+.vd-skeleton[data-kind=record] .is-length{grid-area:length;width:48px;justify-self:end}
+.vd-skeleton[data-kind=reply] .vd-skeleton-row{grid-template-columns:150px minmax(0,1fr);column-gap:var(--vd-space-3);padding:var(--vd-space-1) 40px var(--vd-space-1) var(--vd-space-2);align-items:start}
+.vd-skeleton[data-kind=reply] .is-time{width:60%;margin-block:.2em}
+.vd-skeleton[data-kind=reply] .is-text{width:100%;margin-block:.2em}
+.vd-skeleton[data-kind=reply] .is-text.is-short{width:62%}
+.vd-skeleton[data-kind=reply] .vd-skeleton-row>span:last-child{display:grid;gap:var(--vd-space-1)}
+@keyframes vd-pulse{50%{opacity:.5}}
+/* Indeterminate progress (no known denominator): a soft band passes over the track; static without motion. */
+progress:indeterminate{background:linear-gradient(90deg,transparent,var(--vd-accent) 50%,transparent) no-repeat 0 0/40% 100%,var(--vd-subtle);animation:vd-sweep var(--vd-loop-pulse) var(--vd-ease-standard) infinite}
+progress:indeterminate::-webkit-progress-bar{background:transparent}
+@keyframes vd-sweep{from{background-position:-66.7% 0,0 0}to{background-position:166.7% 0,0 0}}
+@media(prefers-reduced-motion:reduce){progress:indeterminate{background-position:30% 0,0 0}}
+[data-motion=off] progress:indeterminate{background-position:30% 0,0 0}
+/* The block being processed now breathes; opacity only. */
+.block-dot.active{animation:vd-pulse var(--vd-loop-pulse) ease-in-out infinite}
+
 /* Disclosure: replace the native triangle with one chevron everywhere. */
 summary{list-style:none}
 summary::-webkit-details-marker{display:none}
