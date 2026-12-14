@@ -257,6 +257,25 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                     self.end_headers()
                     self.wfile.write(body)
                     return
+                if path == "/api/preview-frames":
+                    from . import preview_frames
+                    name = params.get("folder", [""])[0]
+                    if not name or Path(name).name != name:
+                        raise ValueError("Неизвестная папка")
+                    (root / "output" / name).resolve().relative_to((root / "output").resolve())
+                    if "sprite" not in params:
+                        return self.json_response(200, preview_frames.status(root, name))
+                    image = preview_frames.sprite(root, name)
+                    if image is None:
+                        return self.json_response(404, {"error": "Кадры недоступны"})
+                    body = image.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "private, max-age=300")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 if path == "/api/job":
                     id = params.get("id", [""])[0]
                     if not re.fullmatch(r"[0-9a-f]{32}", id):

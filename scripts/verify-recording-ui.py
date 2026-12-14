@@ -34,6 +34,9 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         write_json(root / '.devcontainer/model-prompts.json', {'filter':'Fixture saved legacy filter','quiz_explanation':'Fixture saved legacy explanation'})
     video = root / 'data/meeting.mp4'
     video.parent.mkdir(); video.write_bytes(b'fixture')
+    if '--frame-preview-only' in sys.argv:
+        from video_descriptor.media import run as ffmpeg
+        ffmpeg(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=5:duration=7', '-pix_fmt', 'yuv420p', str(video)])
     for name, model in [('original', ''), ('notes-a', 'model-a'), ('notes-b', 'model-b'), ('article-a', 'model-a')]:
         if name == 'article-a' and any(flag in sys.argv for flag in ['--material-tabs-empty', '--workspace-tabs-empty']):
             continue
@@ -293,6 +296,10 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
         if '--transitions-only' in sys.argv:
             from transition_checks import run
             run(c, wait_for, workspace_ready, out)
+            raise SystemExit(0)
+        if '--frame-preview-only' in sys.argv:
+            from frame_preview_checks import run
+            run(c, wait_for, workspace_ready, root, out)
             raise SystemExit(0)
         if '--motion-only' in sys.argv:
             from motion_checks import run

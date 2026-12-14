@@ -337,6 +337,9 @@ html[data-transcript-size=large] .recording-workspace #speech-feed .utterance{fo
 .speaker-timeline.single-lane .speaker-timeline-track{grid-auto-rows:16px}
 .speaker-timeline rect{fill:var(--vd-control)}
 .speaker-timeline-head{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--vd-text);pointer-events:none}
+.speaker-timeline-tip{position:fixed;z-index:var(--vd-layer-sticky);display:grid;gap:var(--vd-space-1);justify-items:center;padding:var(--vd-space-1);border:1px solid var(--vd-border);border-radius:var(--vd-radius-control);background:var(--vd-surface);color:var(--vd-text);box-shadow:var(--vd-shadow-menu);font-size:var(--vd-caption);font-variant-numeric:tabular-nums;pointer-events:none}
+.speaker-timeline-tip[hidden],.speaker-timeline-tip-frame[hidden]{display:none}
+.speaker-timeline-tip-frame{display:block;border-radius:2px;background-color:var(--vd-subtle);background-repeat:no-repeat}
 .speaker-timeline:focus-visible{outline:var(--vd-focus-width) solid var(--vd-focus);outline-offset:var(--vd-focus-offset)}
 .speaker-timeline .tone-1,.speaker-timeline-names .tone-1{fill:var(--vd-speaker-1);--tone:var(--vd-speaker-1)}
 .speaker-timeline .tone-2,.speaker-timeline-names .tone-2{fill:var(--vd-speaker-2);--tone:var(--vd-speaker-2)}

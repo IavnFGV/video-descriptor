@@ -470,6 +470,55 @@
     else if(event.key==='Home'){event.preventDefault();seek(0);}
     else if(event.key==='End'){event.preventDefault();seek(timelineLength);}
   });
+  // Hover tooltip: the time and, for video, the nearest cached frame (one sprite, no decoding per move).
+  // Tile i is the frame at i*step s, so the picture can be up to step/2 s off the hovered moment.
+  const tip=document.createElement('div');tip.className='speaker-timeline-tip';tip.hidden=true;tip.setAttribute('aria-hidden','true');
+  const tipFrame=document.createElement('span'),tipTime=document.createElement('span');tipFrame.className='speaker-timeline-tip-frame';tipFrame.hidden=true;tipTime.className='speaker-timeline-tip-time';
+  tip.append(tipFrame,tipTime);document.body.append(tip);
+  let frames=null,framesFolder='',framesTimer=0;
+  function loadFrames(){
+    const folder=snapshot?.folder;if(!folder||framesFolder===folder)return;
+    framesFolder=folder;frames=null;clearTimeout(framesTimer);
+    const poll=async()=>{
+      if(snapshot?.folder!==folder)return;
+      try{
+        const value=await (await fetch('/api/preview-frames?'+new URLSearchParams({folder}))).json();
+        if(snapshot?.folder!==folder)return;
+        if(value.state==='ready'){
+          const image=new Image();image.onload=()=>{if(snapshot?.folder===folder)frames={...value,url:'/api/preview-frames?'+new URLSearchParams({folder,sprite:'1',v:value.version})};};image.src='/api/preview-frames?'+new URLSearchParams({folder,sprite:'1',v:value.version});
+        }else if(value.state==='pending')framesTimer=setTimeout(poll,3000);
+      }catch{}
+    };
+    poll();
+  }
+  function showTip(time,x){
+    if(timeline.hidden||!(timelineLength>0))return;
+    time=Math.max(0,Math.min(timelineLength,time));loadFrames();
+    tipTime.textContent=clockText(time);
+    if(frames){
+      const index=Math.min(frames.count-1,Math.round(time/frames.step));
+      tipFrame.style.width=frames.width+'px';tipFrame.style.height=frames.height+'px';tipFrame.style.backgroundImage='url("'+frames.url+'")';
+      tipFrame.style.backgroundPosition=(-(index%frames.columns)*frames.width)+'px '+(-Math.floor(index/frames.columns)*frames.height)+'px';
+      tipFrame.hidden=false;
+    }else tipFrame.hidden=true;
+    tip.hidden=false;
+    const box=track.getBoundingClientRect(),width=tip.offsetWidth,margin=8;
+    tip.style.left=Math.max(margin,Math.min(innerWidth-width-margin,x-width/2))+'px';
+    tip.style.top=Math.max(margin,box.top-tip.offsetHeight-8)+'px';
+  }
+  const hideTip=()=>{tip.hidden=true;};
+  timeline.addEventListener('pointermove',event=>{
+    if(event.pointerType==='touch')return hideTip();
+    const box=track.getBoundingClientRect();if(!box.width||event.clientX<box.left)return hideTip();
+    const fraction=Math.max(0,Math.min(1,(event.clientX-box.left)/box.width));
+    showTip(fraction*timelineLength,box.left+fraction*box.width);
+  });
+  timeline.addEventListener('pointerleave',hideTip);timeline.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')hideTip();});
+  timeline.addEventListener('blur',hideTip);
+  timeline.addEventListener('focus',()=>{if(timeline.matches(':focus-visible'))showHeadTip();});
+  timeline.addEventListener('keydown',()=>setTimeout(()=>{if(document.activeElement===timeline)showHeadTip();},0));
+  function showHeadTip(){const box=track.getBoundingClientRect(),time=Math.min(player.currentTime||0,timelineLength);showTip(time,box.left+box.width*time/timelineLength);}
+  addEventListener('scroll',hideTip,{passive:true});addEventListener('resize',hideTip);
   player.addEventListener('timeupdate',paintHead);
   player.addEventListener('loadedmetadata',()=>{timelineKey='';paintTimeline();});
   player.addEventListener('seeked',paintHead);
