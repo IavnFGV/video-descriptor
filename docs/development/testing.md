@@ -81,6 +81,7 @@ The isolated Edge fixture for the unified Task 9 tabs and existing workspace con
 .\.venv\Scripts\python.exe -X utf8 scripts/verify-recording-ui.py --speech-settings-web
 .\.venv\Scripts\python.exe -X utf8 scripts/verify-recording-ui.py --workspace-tabs-empty
 .\.venv\Scripts\python.exe -X utf8 scripts/verify-recording-ui.py --translation-retired
+.\.venv\Scripts\python.exe -X utf8 scripts/verify-recording-ui.py --frame-preview-only
 .\.venv\Scripts\python.exe -X utf8 scripts/verify-recording-ui.py --workspace-storage-read
 .\.venv\Scripts\python.exe -X utf8 scripts/verify-recording-ui.py --workspace-storage-write
 .\.venv\Scripts\python.exe -X utf8 scripts/verify-recording-ui.py --workspace-route-writers
