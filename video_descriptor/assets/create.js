@@ -907,7 +907,7 @@
   $('existing-runs').addEventListener('change', event => { if (event.target.value === '__new__') { renderVersions(); $('speech-settings').open=true; $('speech-engine').focus(); } else if (event.target.value) select({folder: event.target.value}); });
   document.addEventListener('construction-started', event => { select({job:event.detail.id}); listJobs(); });
   video.addEventListener('pointerdown', () => { follow.checked = false; });
-  video.addEventListener('timeupdate', () => { if (!follow.checked) { $('video-clock').textContent = clock(video.currentTime); syncPlayback(); } });
+  video.addEventListener('timeupdate', () => { if (!follow.checked) { const now = clock(video.currentTime); if ($('video-clock').textContent !== now) $('video-clock').textContent = now; syncPlayback(); } });
   follow.addEventListener('change', () => { if (follow.checked && lastSnapshot) show(lastSnapshot); });
   window.addEventListener('popstate',async()=>{
     const token=++routeEpoch;
