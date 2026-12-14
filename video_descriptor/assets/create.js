@@ -797,7 +797,7 @@
     $('delete-version-heading').textContent = kind === 'notes' ? (article ? 'Действительно удалить выбранную статью?' : 'Действительно удалить выбранный конспект?') : 'Действительно удалить выбранную версию расшифровки?';
     $('delete-version-description').textContent = kind === 'notes'
       ? (article ? 'Будут удалены только выбранная статья и её ручные правки.' : 'Будут удалены только выбранный конспект и его ручные правки.') + ' Расшифровка и другие версии материалов сохранятся. Отменить удаление нельзя.'
-      : 'Будут удалены выбранная расшифровка, все материалы и сохранённые правки в папке этой версии. Исходный видеофайл и другие версии сохранятся. Отменить удаление нельзя.';
+      : 'Будут удалены выбранная расшифровка, все материалы и сохранённые правки в папке этой версии. Исходный видеофайл и другие версии сохранятся. Ваши заметки к фрагментам перейдут к другой версии, а если её нет — удалятся. Отменить удаление нельзя.';
     $('confirm-delete-version').textContent = 'Удалить';
     $('delete-version-status').textContent = '';
     $('confirm-delete-version').disabled = false;
@@ -915,7 +915,7 @@
     const value=query.has('job')?{job:query.get('job')}:query.has('folder')?{folder:query.get('folder')}:null;
     const previous=new URL(acceptedUrl),before=new URLSearchParams(previous.search);
     const changed=['job','folder','stage','report','material'].some(key=>before.get(key)!==query.get(key));
-    if(changed&&(window.speechReplyEditing?.()||$('report-editor').contentWindow?.notesEditorDirty?.())){
+    if(changed&&(window.speechReplyEditing?.()||window.fragmentNotes?.dirty()||$('report-editor').contentWindow?.notesEditorDirty?.())){
       history.replaceState(acceptedState,'',acceptedUrl);
       $('run-message').textContent='Сначала сохраните или отмените текущие правки.';
       return;

@@ -668,10 +668,13 @@
   function jumpToSearchResult(){
     if(!pendingJump||!snapshot?.has_ready_transcript||snapshot.folder!==initialRoute.get('folder')||!player.getAttribute('src'))return;
     pendingJump=false;
-    const folder=snapshot.folder;
     const index=snapshot.speech.findIndex(row=>row.id===routeReply);
-    const time=index<0?Number(routeTime):snapshot.speech[index].start;
-    if(index>=0)searchAnchor={folder,reply:routeReply,time};
+    showReply(routeReply,index<0?Number(routeTime):snapshot.speech[index].start);
+  }
+  // Moves the player to a real start without playing and brings the reply into view.
+  function showReply(reply,time){
+    const folder=snapshot?.folder,index=snapshot?snapshot.speech.findIndex(row=>row.id===reply):-1;
+    if(index>=0)searchAnchor={folder,reply,time};
     const scroll=()=>{
       if(snapshot?.folder!==folder||index<0)return;
       const feed=$('speech-feed'),row=feed.querySelector('[data-speech-index="'+index+'"]');
@@ -728,7 +731,7 @@
   }
   $('recording-diarize').onclick=()=>action('diarize');$('recording-translate').onclick=()=>action('translate');
   $('recording-stop').onclick=async()=>{try{const response=await fetch('/api/native/cancel?id='+encodeURIComponent(data?.active_job?.id||job.id),{method:'POST',headers:{'X-App-Instance':window.recordingUI.instance}});const value=await response.json();if(!response.ok)throw Error(value.error);notice.textContent='Останавливаем. Готовые результаты сохранятся.';window.recordingSelection.refresh();library();}catch(error){notice.textContent=error.message;}};
-  window.recordingUI={seek,sync,replyIndexAt,replyStart:index=>snapshot?.speech?.[index]?.start,selectMaterial,linked:()=>link.checked&&!paused,pauseLink,restoreChoices:paint,postprocess,native:false,instance:null,
+  window.recordingUI={seek,showReply,sync,replyIndexAt,replyStart:index=>snapshot?.speech?.[index]?.start,selectMaterial,linked:()=>link.checked&&!paused,pauseLink,restoreChoices:paint,postprocess,native:false,instance:null,
     applyRoute(params){const kind=params.get('material');if(['notes','article'].includes(kind))selectMaterial(kind,false);paint();if(params.get('report'))library();}};
   let nativeEnvironmentApplied=false;
   window.desktopShellEnvironment.subscribe(({kind,health:value})=>{

@@ -83,6 +83,8 @@ the rest of the layout is unchanged:
 
 - `speech.json`, `transcript.json`, `transcript-edits.json`, `translations.json`:
   retain original speech and user overlays; inspect status/identity/revision.
+- `fragment-notes.json` (and `fragment-notes.damaged-*.json` kept after a version was
+  deleted): the user's notes to transcript fragments. Private text; repair a copy, never reset the file.
 - Chunk request/response files and checkpoints: retain exact evidence locally.
   They can contain private text and are not public fixtures.
 - `construction-result.md` and `construction-manual.json`: original model answer

@@ -105,6 +105,8 @@ def describe(event):
     labels['upload_failed'] = 'Копирование файла прервано'
     labels['notes_pdf_export'] = 'Экспорт материала в PDF'
     labels.update(project_created='Проект создан', project_changed='Проект изменён', project_deleted='Проект удалён')
+    labels.update(fragment_note_created='Заметка к фрагменту добавлена', fragment_note_changed='Заметка к фрагменту изменена',
+                  fragment_note_deleted='Заметка к фрагменту удалена', fragment_notes_moved='Заметки к фрагментам перенесены в другую версию')
     values = [labels.get(event['action'], event['action'])]
     for key in ('route', 'result_kind', 'stage', 'task', 'component', 'model', 'status', 'reason'):
         if event.get(key) is not None:

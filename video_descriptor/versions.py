@@ -3,6 +3,7 @@
 import shutil
 from pathlib import Path
 
+from .fragment_notes import hand_over
 from .jobs import read_json, write_json
 from .live import active_video
 
@@ -39,6 +40,8 @@ def checked_version(root, name):
 
 def delete_version(root, name):
     folder, related = checked_version(root, name)
+    # The user's fragment notes belong to the recording, not only to this version.
+    hand_over(root, folder)
     shutil.rmtree(folder)
     for path, job in related:
         job['status'] = 'deleted'

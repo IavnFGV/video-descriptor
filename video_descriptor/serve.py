@@ -151,7 +151,7 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
             return
         if path in ("/create", "/project") or path.startswith("/studio-assets/"):
             name = {"/create": "create.html", "/project": "project.html"}.get(path) or path.removeprefix("/studio-assets/")
-            if name not in ("create.html", "project.html", "project.js", "create.js", "create.css", "studio.js", "studio-drafts.js", "report-embed.js", "editor.js", "editor.css", "speech-edit.js", 'construction.js', 'recording.js', 'playback.js', 'find-replace.js', 'word-highlight.js', 'library-search.js', 'workspace-view.js', 'skeleton.js', 'desktop-shell.js'):
+            if name not in ("create.html", "project.html", "project.js", "create.js", "create.css", "studio.js", "studio-drafts.js", "report-embed.js", "editor.js", "editor.css", "speech-edit.js", 'construction.js', 'recording.js', 'playback.js', 'find-replace.js', 'word-highlight.js', 'fragment-notes.js', 'library-search.js', 'workspace-view.js', 'skeleton.js', 'desktop-shell.js'):
                 return self.send_error(404)
             body = files("video_descriptor").joinpath("assets", name).read_bytes()
             self.send_response(200)
@@ -244,6 +244,9 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                 if path == '/api/search':
                     from .search import transcript_search
                     return self.json_response(200, transcript_search(root, params.get('q', [''])[0]))
+                if path == '/api/fragment-notes':
+                    from .fragment_notes import state as fragment_notes
+                    return self.json_response(200, fragment_notes(root, params.get('folder', [''])[0]))
                 if path == "/api/projects":
                     from .projects import state as project_state
                     return self.json_response(200, project_state(root))
@@ -402,9 +405,12 @@ class RangeRequestHandler(SimpleHTTPRequestHandler):
                 return self.json_response(400, {'error': str(exc)})
         if path == '/api/notes-export/docx':
             return self.export_notes_docx()
-        if path == '/api/projects':
+        if path in ('/api/projects', '/api/fragment-notes'):
             try:
-                from .projects import change
+                if path == '/api/projects':
+                    from .projects import change
+                else:
+                    from .fragment_notes import change
                 length = int(self.headers.get('Content-Length', '0'))
                 if self.headers.get_content_type() != 'application/json' or not 0 < length <= 400_000:
                     raise ValueError('Недопустимый размер запроса')
