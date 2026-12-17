@@ -16,6 +16,7 @@ from .speech_recovery import (
     InvalidTimestamps,
     InvalidWorkerTimestamps,
     InvocationBudget,
+    repeated_ranges,
     split_interval,
     unresolved_entry,
 )
@@ -62,6 +63,7 @@ class _Transcriber:
         self.active = self.order.index(state['active'])
         self.result = []
         self.budget = InvocationBudget()
+        self.region = None
 
     def publish(self, items, processed):
         """Publish recognized rows together with the reached position."""
@@ -142,13 +144,7 @@ class _Transcriber:
         if cached is None:
             return self.recover(directory, raw, first, last, absolute, depth, failure or {})
         seconds = (last - first) / 16000
-        reported = float(cached.get('audio_seconds', -1))
-        engine = cached.get('engine') or {}
-        if (not math.isfinite(reported) or abs(reported - seconds) > .01
-                or engine.get('device') not in self.order
-                or engine != self.state['engines'].get(engine.get('device'))):
-            raise ValueError('Ответ сервиса не соответствует отправленному аудио или выбранной модели. '
-                             'Фрагмент не сохранён; проверьте настройки модели.')
+        self.verify(cached, seconds)
         try:
             items, _ = timed_items(cached, absolute / 16000, seconds)
         except InvalidTimestamps as exc:
@@ -158,7 +154,92 @@ class _Transcriber:
             return self.recover(directory, raw, first, last, absolute, depth,
                                 {'code': 'invalid_timestamps', 'detail': exc.details})
         write_json(directory / 'response.json', cached)
-        return items, []
+        return self.repair_loops(items, raw, first, last, absolute), []
+
+    def verify(self, cached, seconds):
+        """Refuse an answer that belongs to other audio or to another model."""
+        reported = float(cached.get('audio_seconds', -1))
+        engine = cached.get('engine') or {}
+        if (not math.isfinite(reported) or abs(reported - seconds) > .01
+                or engine.get('device') not in self.order
+                or engine != self.state['engines'].get(engine.get('device'))):
+            raise ValueError('Ответ сервиса не соответствует отправленному аудио или выбранной модели. '
+                             'Фрагмент не сохранён; проверьте настройки модели.')
+
+    def repair_loops(self, items, raw, first, last, absolute):
+        """Recognize looping stretches again; the model's own text stays when that does not help."""
+        result, position = [], 0
+        for begin, finish in repeated_ranges(items):
+            looped = items[begin:finish + 1]
+            start = max(absolute, round(looped[0]['start'] * 16000))
+            end = min(absolute + last - first, round(looped[-1]['end'] * 16000))
+            result += items[position:begin]
+            result += self.retry_loop(raw, start, end, absolute - first,
+                                      whole=end - start == last - first) or looped
+            position = finish + 1
+        return result + items[position:]
+
+    def retry_loop(self, raw, start, end, base, whole):
+        """Recognize [start, end) alone, then in halves; None when the loop is still there."""
+        place = f'{start / 16000:.1f}–{end / 16000:.1f} сек'
+        fields = {'job_id': self.job_id, 'stage': 'speech', 'reason': 'repeated_text'}
+        record('speech_loop_retry_started', status='running',
+               device=self.plan['backends'][self.active]['device'], **fields)
+        self.log(f'Модель повторяет одну фразу на участке {place}; распознаём его заново.')
+        middle = split_interval(start, end)
+        # The same audio gives the same answer, so a window that loops as a whole is only split.
+        attempts = [] if whole or end - start < 16000 else [[(start, end)]]
+        if middle is not None:
+            attempts.append([(start, middle), (middle, end)])
+        for parts in attempts:
+            items = []
+            for part_start, part_end in parts:
+                found = self.recognize_again(raw, part_start, part_end, base)
+                if found is None:
+                    break
+                items += found
+            else:
+                if items and not repeated_ranges(items):
+                    record('speech_loop_retry_finished', status='done',
+                           device=self.plan['backends'][self.active]['device'], **fields)
+                    return items
+        record('speech_loop_kept', status='error',
+               device=self.plan['backends'][self.active]['device'], **fields)
+        self.log(f'Повтор на участке {place} остался; текст модели сохранён, проверьте его вручную.')
+        return None
+
+    def recognize_again(self, raw, start, end, base):
+        """One cached extra request for a looping stretch; None when its timestamps are unusable."""
+        directory = self.region / f'r{start:010d}-{end:010d}'
+        directory.mkdir(exist_ok=True)
+        if not self.has_speech(directory, raw, start - base, end - base, start):
+            return []
+        if read_json(directory / 'invalid-timestamps.json') is not None:
+            return None
+        seconds = (end - start) / 16000
+        cached = read_json(directory / 'response.json')
+        try:
+            if cached is None:
+                cached = self.request(directory, wav_bytes(raw[(start - base) * 2:(end - base) * 2]),
+                                      start - base, end - base, start, end)
+            self.verify(cached, seconds)
+            items, _ = timed_items(cached, start / 16000, seconds)
+        except InvalidTimestamps as exc:
+            if cached is not None:
+                write_json(directory / 'invalid-response.json', cached)
+            write_json(directory / 'invalid-timestamps.json',
+                       {'code': 'invalid_timestamps', 'detail': exc.details})
+            return None
+        write_json(directory / 'response.json', cached)
+        return items
+
+    def child_directory(self, parent, start, end):
+        """Keep every part of a window side by side: nesting overran the Windows path limit (#42)."""
+        name = f'w{start:010d}-{end:010d}'
+        nested = parent / name  # Layout before 0.9.13; its finished answers stay valid.
+        if any((nested / answer).is_file() for answer in ('response.json', 'invalid-timestamps.json')):
+            return nested
+        return self.region / name
 
     def recover(self, directory, raw, first, last, absolute, depth, failure):
         """Split a failing interval in half; a window that still fails stays unresolved."""
@@ -182,7 +263,8 @@ class _Transcriber:
         items, failed = [], []
         for child_first, child_last in ((first, cut), (cut, last)):
             child_absolute = absolute + child_first - first
-            child = directory / f'w{child_absolute:010d}-{child_absolute + child_last - child_first:010d}'
+            child = self.child_directory(directory, child_absolute,
+                                         child_absolute + child_last - child_first)
             child.mkdir(exist_ok=True)
             if not self.has_speech(child, raw, child_first, child_last, child_absolute):
                 continue
@@ -263,6 +345,7 @@ def transcribe(audio, folder, on_chunk, log, plan, job_id, language='auto', on_u
                 for index, (first, last) in enumerate(vad['regions']):
                     region = part / f'speech-{index:04d}'
                     region.mkdir(exist_ok=True)
+                    transcriber.region = region
                     items, _ = transcriber.recognize(region, raw, first, last, offset + first, 0)
                     transcriber.publish(items, (offset + last) / 16000)
                 write_json(part / 'complete.json', {'frames': count})

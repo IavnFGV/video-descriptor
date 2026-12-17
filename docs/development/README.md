@@ -132,6 +132,7 @@ never edit generated CSS. `--check` verifies that bundles match the sources.
 - [Testing and CI](testing.md): commands, regression ownership and evidence limits.
 - [Debugging](debugging.md): model errors, checkpoints, logs and manual edits.
 - [Release procedure](releases.md): version source, BUILD and automatic tag handling.
+- [Lessons for a new application](lessons.md): user-facing failures and the rules they led to.
 - [Agent discovery](agents.md): portable workflows and assistant-specific entry points.
 - [UI/UX Epic](../../design-system/UI-UX-EPIC.md): current backlog, dependencies and acceptance gates.
 - [Workspace details cleanup](../../design-system/WORKSPACE-DETAILS-CLEANUP.md): redundant Windows speech form removed; file information and processing details use separate Details and Processing tabs; auxiliary prompts remain in place.

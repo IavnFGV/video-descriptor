@@ -50,6 +50,8 @@ with tempfile.TemporaryDirectory(prefix='vd-unified-') as temporary:
                 row['speaker'] = 'speaker_2' if i % 4 in (2, 3) else 'speaker_1'
                 if i in (7, 40):
                     row['end'] = -1
+            if '--speakers-quality-only' in sys.argv:
+                rows[60]['text'] = 'и вот это вот так ' * 6  # A looping model answer (#43).
             names['speaker_2'] = 'Борис'
             gaps = [{'id':'u-0001600000-0001760000','start':100,'end':110,'status':'unresolved','reason':'invalid_timestamps'}]
         if '--unresolved-only' in sys.argv:

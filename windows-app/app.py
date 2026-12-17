@@ -666,6 +666,7 @@ def make_handler(value, instance, updates=None):
                         if body.get('page') not in pages:
                             raise ValueError('Неизвестная страница')
                         webbrowser.open(pages[body['page']])
+                        record('external_page_opened', stage=body['page'], status='done')
                         return self.json_response(200, {'opened': True})
                     if path == '/api/components':
                         return self.json_response(202, components.action(body.get('component'), body))

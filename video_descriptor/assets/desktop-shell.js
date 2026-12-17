@@ -187,6 +187,9 @@
         reportSend.hidden=!sendable;$('support-send-help').hidden=!sendable;$('support-save-help').hidden=sendable;
         reportSend.textContent='Отправить разработчику';
         reportCreate.className=sendable?'vd-button':'vd-button vd-button--primary';
+        const newer=window.updatesUI?.available?.();
+        $('support-update').hidden=!newer;
+        if(newer)$('support-update-text').textContent='У вас '+newer.installed+', доступна '+newer.latest+'. Возможно, проблема уже исправлена. Сообщение можно отправить и без обновления.';
         reportDialog.showModal();reportText.focus();
       });report.id='support-report-open';check.after(report);
       const reportDialog=document.createElement('dialog');reportDialog.id='support-dialog';reportDialog.className='vd-dialog';reportDialog.setAttribute('aria-labelledby','support-heading');
@@ -194,6 +197,7 @@
         '<p id="support-help" class="vd-help">Опишите проблему, вопрос или идею. Если что-то пошло не так, расскажите, что вы делали и что случилось. В отчёт войдут это описание, журналы заданий и приложения, версия приложения и сведения о системе. Имена видеофайлов и пути к папкам могут встречаться в журналах. Видео, расшифровки, конспекты, запросы к моделям и ключи в отчёт не попадают.</p>'+
         '<p id="support-send-help" class="vd-help" hidden>«Отправить разработчику» передаст этот архив на сервер отчётов автора приложения. Отправка происходит только по этой кнопке; копия архива остаётся на рабочем столе. Если в журналах нет ошибок, текст сообщения придёт автору в личный чат Telegram.</p>'+
         '<p id="support-save-help" class="vd-help">Приложение сохранит архив на рабочий стол. Отправьте его разработчикам.</p>'+
+        '<div id="support-update" hidden><p id="support-update-text" class="vd-help"></p><div class="vd-actions"><button id="support-update-open" type="button" class="vd-button">Посмотреть обновление</button></div></div>'+
         '<label class="vd-field" for="support-description">Сообщение<textarea id="support-description" class="vd-textarea" rows="6" maxlength="5000" required aria-describedby="support-help support-status"></textarea></label>'+
         '<p id="support-status" role="status" aria-live="polite"></p>'+
         '<div class="vd-actions"><button id="support-send" type="button" class="vd-button vd-button--primary" hidden>Отправить разработчику</button><button id="support-create" type="button" class="vd-button vd-button--primary">Сохранить на диск</button><button id="support-reveal" type="button" class="vd-button" hidden>Показать файл</button><button id="support-close" type="button" class="vd-button">Закрыть</button></div>';
@@ -247,6 +251,8 @@
         try{await postReport('/api/support/reveal',{path:reportArchive});}
         catch(error){reportStatus.className='vd-error';reportStatus.textContent=error.message;}
       });
+      // The typed message stays in the field, so the user can come back to it.
+      $('support-update-open').addEventListener('click',()=>{reportDialog.close();returnTo=help.details.querySelector('summary');dialog.showModal();});
       $('support-close').addEventListener('click',()=>reportDialog.close());
       reportDialog.addEventListener('close',()=>{help.details.querySelector('summary').focus();});
     }

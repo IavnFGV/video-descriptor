@@ -17,7 +17,7 @@ from .action_history import record
 from .atomic_file import RESULT_ATTEMPTS
 from .jobs import jobs_dir, read_json, video_url, write_json
 from .media import extract_audio, probe
-from .speech_recovery import pending_unresolved
+from .speech_recovery import pending_unresolved, repeated_rows
 from .translation_settings import load, require_gemini_consent
 
 ENGINES = {'gemini', 'gemini-diarization-xpu', 'whisper', 'whisper-diarization',
@@ -64,6 +64,7 @@ def editable_result(folder, result):
     # Intervals the model could not timestamp stay outside the transcript until the user fills them in.
     result['unresolved'] = pending_unresolved(result.get('unresolved'), result['segments'])
     result['no_speech'] = not result['segments'] and not result['unresolved']
+    result['repeated'] = repeated_rows(result['segments'])
     result['edit_revision'] = hashlib.sha256(
         json.dumps([result['segments'], result['translations']], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     return result

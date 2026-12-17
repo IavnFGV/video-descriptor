@@ -35,6 +35,7 @@ are unaffected. Platform-dependent skips remain in effect.
 | Change | Starting tests under [tests/](../../tests/) |
 | --- | --- |
 | Timestamps, chunks and resume | `test_speech_npu.py`, `test_whisper_http.py`, `test_whisper_resume.py`, `test_chunks.py` |
+| Looping model text and recovery paths | `test_speech_loops.py`, `test_speech_recovery.py` |
 | Device/setup | `test_device_policy.py`, `test_diarization_setup.py`, `test_component_manager.py` |
 | Editors and variants | `test_speech.py`, `test_speech_undo.py`, `test_speech_replace.py`, `test_find_replace.py`, `test_editor.py`, `test_recording.py`, `test_versions.py` |
 | Projects and whole-lecture playback | `test_projects.py`, `test_lecture.py`, `scripts/project_lecture_checks.py` (Windows Edge) |

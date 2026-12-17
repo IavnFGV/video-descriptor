@@ -11,7 +11,7 @@ from .action_history import describe
 from .jobs import jobs_dir, read_json, video_url
 from .library import lecture_info
 from .platform_support import windows_processes
-from .speech_recovery import pending_unresolved
+from .speech_recovery import pending_unresolved, repeated_rows
 
 
 def tail(path, limit=128 * 1024):
@@ -433,7 +433,7 @@ def snapshot(root, folder):
             "speech": visible_speech, "speech_count": len(speech), "frames": [
                 {**frame, "image_url": "/output/" + quote(folder.name) + "/" + quote(frame["image"])}
                 for frame in visible_frames if frame.get("image")],
-            "unresolved": unresolved,
+            "unresolved": unresolved, "repeated": repeated_rows(visible_speech),
             "frame_count": len(frames), "notes": live.get("notes", []),
             "sections": live.get("sections", []), "provisional": provisional,
             "response": "".join(content)[-8000:], "thinking": "".join(thinking)[-8000:],

@@ -92,6 +92,10 @@ def describe(event):
                   speech_timestamps_recovery_finished='Таймкоды восстановлены',
                   speech_timestamps_unresolved='Участок без таймкодов',
                   speech_unresolved_resolved='Участок без таймкодов исправлен')
+    labels.update(speech_loop_retry_started='Повтор фразы: распознаём участок заново',
+                  speech_loop_retry_finished='Повтор фразы устранён',
+                  speech_loop_kept='Повтор фразы остался, нужна проверка',
+                  external_page_opened='Открыта страница в браузере')
     labels['journal_delivery_failed'] = 'Не удалось обновить один из журналов'
     labels['gemini_run_control'] = 'Настройки текущего запуска Gemini'
     labels['update_check'] = 'Проверка обновлений'
