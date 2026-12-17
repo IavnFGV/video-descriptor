@@ -3,7 +3,7 @@
 #27: «Объединить с…» in «Участники…» opens a native dialog with focus on «Отмена»; cancelling changes nothing;
 confirming moves every reply to the target in one save: times, text, ids and end=-1 stay, the source leaves the lists,
 the speaker timeline shows one lane and «Абзацы» joins the replies; one ↶ restores everything, ↷ repeats it.
-#29: replies with end=-1 and the listed recognition gap are the only suspicious fragments; ↑/↓ and F8 / Shift+F8 walk
+#29, #43: replies with end=-1, a repeated phrase and the listed recognition gap are the only suspicious fragments; ↑/↓ and F8 / Shift+F8 walk
 them, scroll, focus, pause following and never seek or change a time.
 #38: the dialog edits a reply with end=-1 without asking for an end, and the rebuilt report marks such replies. No inference, no real media.
 """
@@ -96,8 +96,8 @@ def run(c, wait_for, workspace_ready, root, out):
 
     # --- #29 -------------------------------------------------------------------------------
     assert not evaluate('document.querySelector("#suspicious-nav").hidden')
-    assert evaluate('document.querySelector("#suspicious-count").textContent') == '3 сомнительных'
-    assert evaluate(f'document.querySelectorAll("{FEED} [data-suspicious]").length') == 2
+    assert evaluate('document.querySelector("#suspicious-count").textContent') == '4 сомнительных'
+    assert evaluate(f'document.querySelectorAll("{FEED} [data-suspicious]").length') == 3
     assert evaluate(f'document.querySelectorAll("{FEED} .unresolved-interval").length') == 1
     assert evaluate('document.querySelector("#suspicious-next").getAttribute("aria-label")') == 'Следующий сомнительный фрагмент'
     position = evaluate('document.querySelector("#process-video").currentTime')
@@ -120,7 +120,14 @@ def run(c, wait_for, workspace_ready, root, out):
     assert state['inside'] and state['count'] == 1, state
     c.screenshot(out / 'suspicious-navigated.png')
     c.click('#suspicious-next')
+    wait_for(lambda: evaluate('document.activeElement.dataset.speechIndex==="60"'), timeout=5)
+    assert evaluate('document.activeElement.querySelector(".vd-status").textContent') == 'Возможен повтор'
+    assert evaluate(f'document.querySelectorAll("{FEED} .utterance .vd-status").length') == 1
+    c.screenshot(out / 'repeated-phrase.png')
+    c.click('#suspicious-next')
     wait_for(lambda: evaluate('document.activeElement.matches("[data-gap-id]")'), timeout=5)
+    key('F8', 'F8', 119, shift=True)
+    wait_for(lambda: evaluate('document.activeElement.dataset.speechIndex==="60"'), timeout=5)
     key('F8', 'F8', 119, shift=True)
     wait_for(lambda: evaluate('document.activeElement.dataset.speechIndex==="40"'), timeout=5)
     c.click('#suspicious-prev')
@@ -180,7 +187,7 @@ def run(c, wait_for, workspace_ready, root, out):
     wait_for(lambda: evaluate('document.querySelectorAll("#speaker-names input").length') == 1, timeout=10)
     assert evaluate('!!document.querySelector("[data-merge-speaker=speaker_2]")') is False
     assert tones() == '1' and joined() > paragraphs_before, (tones(), joined(), paragraphs_before)
-    assert evaluate('document.querySelector("#suspicious-count").textContent') == '3 сомнительных'
+    assert evaluate('document.querySelector("#suspicious-count").textContent') == '4 сомнительных'
     assert evaluate('document.querySelector("#speaker-timeline").classList.contains("single-lane")')
     c.screenshot(out / 'speakers-merged.png')
 
@@ -208,5 +215,5 @@ def run(c, wait_for, workspace_ready, root, out):
     report_checks(c, wait_for, root, out)
     print('PASS: «Объединить с…» confirms in a native dialog (focus on Отмена), moves all replies in one save without touching'
           ' times, ids, text or end=-1, updates colours, timeline and «Абзацы», and one ↶ restores it (↷ repeats);'
-          ' ↑/↓ and F8 / Shift+F8 walk the 3 suspicious fragments (2 replies without end, 1 gap), focus and pause following'
+          ' ↑/↓ and F8 / Shift+F8 walk the 4 suspicious fragments (2 replies without end, 1 repeated phrase, 1 gap), focus and pause following'
           ' without seeking or editing', flush=True)

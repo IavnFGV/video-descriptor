@@ -49,8 +49,13 @@ def test_external_ollama_api_guide_and_audit(configured, monkeypatch, tmp_path):
             assert not empty['service_ready'] and not empty['models']
             guide = requests.get(base + '/help/ollama', timeout=5)
             assert guide.status_code == 200 and '<h1>' in guide.text and 'ollama pull' in guide.text
+            opened = []
+            monkeypatch.setattr(app.webbrowser, 'open', opened.append)
+            assert requests.post(base + '/api/setup/external', headers=headers, json={'page': 'ollama-guide'}, timeout=5).ok
+            assert opened == [base + '/help/ollama']
             history = requests.get(base + '/api/native/events', timeout=5).json()
             assert any(e.get('route') == '/api/setup/ollama' for e in history)
+            assert any(e['action'] == 'external_page_opened' and e.get('stage') == 'ollama-guide' for e in history)
         finally:
             server.shutdown()
             thread.join()

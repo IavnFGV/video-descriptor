@@ -452,11 +452,12 @@
     if(lastSnapshot?.folder!==folder)return;
     delete rendered['speech-feed'];
     show({...lastSnapshot,speech:saved.segments.map(row=>({...row,translation:saved.translations?.[row.id]})),
-      unresolved:saved.unresolved||[],speaker_names:saved.speaker_names||{},speech_edit_revision:saved.edit_revision,speaker_options:saved.speaker_options||[]});
+      unresolved:saved.unresolved||[],repeated:saved.repeated||[],speaker_names:saved.speaker_names||{},speech_edit_revision:saved.edit_revision,speaker_options:saved.speaker_options||[]});
   }
-  // Doubtful fragments: replies without a genuine end (end < 0) and the recognition gaps the app already lists.
+  // Doubtful fragments: replies without a genuine end (end < 0), replies where the model repeats one phrase
+  // (snapshot.repeated, found by the server) and the recognition gaps the app already lists.
   // Nothing else counts; navigation never changes or invents a time.
-  const suspiciousCount = snapshot => (snapshot.speech || []).filter(row => row.end < 0).length + (snapshot.unresolved || []).length;
+  const suspiciousCount = snapshot => (snapshot.speech || []).filter((row, index) => row.end < 0 || snapshot.repeated?.includes(index)).length + (snapshot.unresolved || []).length;
   const suspiciousRows = () => [...$('speech-feed').querySelectorAll('[data-gap-id],[data-suspicious]')];
   let suspiciousCurrent = null;
   async function stepSuspicious(direction) {
@@ -576,7 +577,7 @@
     document.body.dataset.subtitles = snapshot.translation_url ? $('subtitle-mode').value : 'original';
     changed('speech-count', [snapshot.speech.length, snapshot.speech_count, snapshot.unresolved, suspiciousCount(snapshot)], node => { paintSpeechCount(snapshot, node); paintSuspicious(snapshot); });
     if(snapshot.speech_edit_revision)window.bindSpeechHistory($('stage-speech'),snapshot.folder,saved=>savedSpeech(saved,snapshot.folder));
-    changed('speech-feed', [snapshot.speech, snapshot.unresolved, snapshot.speaker_names, snapshot.speech_edit_revision, snapshot.speaker_options, Boolean(snapshot.speech_editor_url)], node => {
+    changed('speech-feed', [snapshot.speech, snapshot.unresolved, snapshot.repeated, snapshot.speaker_names, snapshot.speech_edit_revision, snapshot.speaker_options, Boolean(snapshot.speech_editor_url)], node => {
       // Polling must not replace a user's open quick editor or inline speaker field.
       if(window.speechReplyEditing?.()){delete rendered['speech-feed'];return;}
       node.replaceChildren();
@@ -612,7 +613,8 @@
         const {source,index}=entry;
         const row = text('div', '', 'utterance'),heading=text('div','','reply-heading'),tools=text('div','','reply-tools');
         row.dataset.speechIndex=index;
-        if(source.end<0)row.dataset.suspicious='';
+        const repeated=Boolean(snapshot.repeated?.includes(index));
+        if(source.end<0||repeated)row.dataset.suspicious='';
         if(previousSpeaker!==null&&previousSpeaker===(source.speaker||'unknown'))row.dataset.sameSpeaker='';
         previousSpeaker=source.speaker||'unknown';
         if(arriving&&!known.has(replyKey(source))){
@@ -628,6 +630,10 @@
         const content=text('p',source.text,'subtitle-original');
         if(editable)window.enableQuickReplyEdit(content,original,index,saved=>{onSave(saved);$('speech-feed').querySelector('[data-speech-index="'+index+'"]')?.querySelector('.subtitle-original')?.focus({preventScroll:true});},
           ()=>{jump(source.start);video.play().catch(()=>{});});
+        if(repeated){
+          const badge=text('span','Возможен повтор','vd-status');badge.dataset.tone='warning';
+          badge.title='Модель несколько раз подряд повторила одну фразу. Сверьте текст с записью.';heading.append(badge);
+        }
         heading.append(tools);row.append(heading,content);
         if(source.translation!=null)row.append(text('p',source.translation,'subtitle-ru'));
         if (snapshot.speech_editor_url) {

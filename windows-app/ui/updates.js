@@ -85,7 +85,9 @@
       instance=value;
       if(polling===null)polling=setInterval(()=>{if(!document.hidden)refresh();},15000);
       refresh();
-    },refresh,suspend
+    },refresh,suspend,
+    // The contact dialog tells an outdated version apart; null when nothing newer is known.
+    available:()=>state?.update_available===true&&state.status!=='unsupported'&&state.latest?{installed:label(state.installed),latest:label(state.latest)}:null
   };
   window.addEventListener('pagehide',suspend);
 })();

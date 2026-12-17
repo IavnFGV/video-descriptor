@@ -20,6 +20,7 @@ ARCHIVE = r'C:\Users\fixture\Desktop\VideoDescriptor-report-20261208-120000.zip'
 def main(screenshots=None):
     health = {'app': 'video-descriptor-windows', 'instance': 'test-instance', 'version': '0.9.6', 'build': 19,
               'report_send': False}
+    updates = {'installed': {'version': '0.9.6', 'build': 19}, 'status': 'ok', 'update_available': False}
     calls = []
     replies = []
 
@@ -28,8 +29,7 @@ def main(screenshots=None):
             if self.path == '/health':
                 body, kind = json.dumps(health).encode(), 'application/json'
             elif self.path == '/api/updates':
-                body, kind = json.dumps({'installed': {'version': '0.9.6', 'build': 19}, 'status': 'ok',
-                                         'update_available': False}).encode(), 'application/json'
+                body, kind = json.dumps(updates).encode(), 'application/json'
             elif self.path == '/studio-assets/desktop-shell.js':
                 body, kind = (ROOT / 'video_descriptor/assets/desktop-shell.js').read_bytes(), 'text/javascript'
             else:
@@ -95,6 +95,7 @@ def main(screenshots=None):
             # A build without the token: only saving, as before.
             open_dialog()
             assert not visible('#support-send') and visible('#support-create') and visible('#support-save-help')
+            assert not visible('#support-update')
             assert not visible('#support-send-help') and not visible('#support-reveal')
             assert c.evaluate('document.querySelector("#support-create").classList.contains("vd-button--primary")')
             c.evaluate('document.querySelector("#support-description").value="Сохранить"')
@@ -102,6 +103,26 @@ def main(screenshots=None):
             wait_for(lambda: c.evaluate('document.querySelector("#support-status").textContent.startsWith("Готово")'))
             assert calls.pop() == ('/api/support/report', {'description': 'Сохранить'})
             print('PASS: without upload settings only «Сохранить на диск» is offered')
+
+            # An outdated version is named before the message is sent; the typed text survives the detour.
+            updates.update(update_available=True, latest={'version': '0.9.12', 'build': 33, 'title': 'Release', 'notes': 'Notes'})
+            c.call('Page.navigate', url=base)
+            wait_for(lambda: c.evaluate('!!window.updatesUI?.available() && !document.querySelector("#support-report-open").hidden'))
+            c.evaluate('document.querySelector("#desktop-help-menu").open=true')
+            c.click('#support-report-open')
+            assert visible('#support-update')
+            note = c.evaluate('document.querySelector("#support-update-text").textContent')
+            assert '0.9.6 (build 0019)' in note and '0.9.12 (build 0033)' in note
+            shot('support-outdated.png')
+            c.evaluate('document.querySelector("#support-description").value="Черновик"')
+            c.click('#support-update-open')
+            assert c.evaluate('document.querySelector("#updates-dialog").open && !document.querySelector("#support-dialog").open')
+            c.click('#updates-later')
+            c.evaluate('document.querySelector("#desktop-help-menu").open=true')
+            c.click('#support-report-open')
+            assert c.evaluate('document.querySelector("#support-description").value==="Черновик"') and calls == []
+            updates.update(update_available=False, latest=None)
+            print('PASS: an outdated version is named with a way to the update; the draft is kept')
 
             # A release build: send is the single primary action and its contents are stated before the click.
             health['report_send'] = True

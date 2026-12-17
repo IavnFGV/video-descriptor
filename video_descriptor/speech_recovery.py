@@ -11,10 +11,18 @@ Nothing here fabricates timestamps: an unresolved interval stays outside the
 transcript and carries the offending numeric values for diagnostics only.
 """
 
+import re
+from functools import lru_cache
+
 MIN_INTERVAL_SECONDS = 5
 MIN_INTERVAL_FRAMES = MIN_INTERVAL_SECONDS * 16000
 MAX_RECOVERY_DEPTH = 12
 MAX_INTERVAL_REQUESTS = 256
+# A phrase of 3 to LOOP_PHRASE_WORDS words said LOOP_REPEATS times in a row is treated as a
+# model loop. People do repeat one or two words («да, да, да», "mm-hmm"), so those need more.
+LOOP_PHRASE_WORDS = 30
+LOOP_REPEATS = 4
+LOOP_SHORT_REPEATS = {1: 10, 2: 6}
 
 
 class InvalidTimestamps(ValueError):
@@ -30,6 +38,45 @@ class InvalidTimestamps(ValueError):
 
 class InvalidWorkerTimestamps(InvalidTimestamps):
     """The worker itself reported unusable model timestamps for the window."""
+
+
+@lru_cache(maxsize=16)
+def _repeated_ranges(texts):
+    words, owners = [], []
+    for index, text in enumerate(texts):
+        found = re.findall(r'\w+(?:-\w+)*', text.casefold())
+        words += found
+        owners += [index] * len(found)
+    ranges = []
+    for size in range(1, min(LOOP_PHRASE_WORDS, len(words) // LOOP_REPEATS) + 1):
+        needed = size * LOOP_SHORT_REPEATS.get(size, LOOP_REPEATS)
+        begin = 0
+        for position in range(size, len(words) + 1):
+            if position < len(words) and words[position] == words[position - size]:
+                continue
+            if position - begin >= needed:
+                ranges.append((owners[begin], owners[position - 1]))
+            begin = position - size + 1
+    merged = []
+    for first, last in sorted(ranges):
+        if merged and first <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], last))
+        else:
+            merged.append((first, last))
+    return tuple(merged)
+
+
+def repeated_ranges(rows):
+    """Inclusive (first, last) row indexes where one phrase is repeated over and over.
+
+    Only the text is inspected: the timestamps of a looping answer look valid.
+    """
+    return _repeated_ranges(tuple(str(row.get('text') or '') for row in rows))
+
+
+def repeated_rows(rows):
+    """Indexes of the rows to show as a possible model loop."""
+    return [index for first, last in repeated_ranges(rows) for index in range(first, last + 1)]
 
 
 class InvocationBudget:
