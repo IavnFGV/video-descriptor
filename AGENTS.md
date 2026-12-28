@@ -1,5 +1,10 @@
 # Video Descriptor: agent entry point
 
+## Goal
+Turn a recording into a reliable transcript with speakers that the user can hand to a large LLM.
+
+**Now: maintenance only.** Development continues in [Busy Daisy](https://github.com/IavnFGV/busy-daisy), which takes over these features one by one. Fix bugs here; propose new features there. Local notes and article generation get no new investment.
+
 Video Descriptor turns local video/audio into editable transcripts, subtitles,
 translations, notes and articles. Windows uses a native WinForms/WebView2 shell
 and a local Python HTTP backend; CLI/web and container paths also exist.
